@@ -504,8 +504,10 @@ a.stone:active { transform: translateY(4px); }
 .grownup { max-width: 720px; margin: 0 auto; display: grid; align-content: start; gap: 16px; padding: max(16px, env(safe-area-inset-top)) env(safe-area-inset-right) max(24px, env(safe-area-inset-bottom)) env(safe-area-inset-left); font-size: 16px; font-weight: 450; line-height: 1.65; }
 .grownup section { margin: 0 12px; border-radius: 26px; padding: 20px; display: grid; gap: 12px; justify-items: start; }
 .grownup h2 { font-size: 21px; font-weight: 800; line-height: 1.3; letter-spacing: -.02em; }
-.grownup dl { display: grid; gap: 12px; }
-.grownup dt { font-weight: 700; }
+.guide { width: 100%; }
+.guide details { border-top: 2px solid #ece6f5; }
+.guide summary { padding: 11px 2px; font-weight: 700; cursor: pointer; }
+.guide details p { padding: 0 2px 14px; }
 .stage-list { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 18px; }
 .stage-list li { display: flex; justify-content: space-between; }
 .stuck-list { display: grid; gap: 4px; }

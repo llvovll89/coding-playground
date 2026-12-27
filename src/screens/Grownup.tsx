@@ -22,7 +22,7 @@ const GUIDE = [
   { name: '한 칸씩', what: '출발한 뒤 노란 “한 칸씩” 단추를 누르면 지렁이가 멈춰 서고, 누를 때마다 한 걸음만 갑니다.', ask: '틀렸을 때 “어느 카드까지 맞았는지 한 칸씩 보자” 하고 써 보세요.' },
   { name: '보여 줘', what: '같은 문제를 네 번 틀리면 오른쪽 위에 전구가 나옵니다. 누르면 지렁이가 푸는 모습을 한 번 보여 주고 카드를 비웁니다. 직접 풀어야 별을 받습니다.', ask: '보고 난 뒤 “지렁이가 어떻게 했지?” 하고 말로 먼저 해 보게 하세요.' },
   { name: '노래하는 카드', what: '방향마다 음이 달라서, 출발하면 놓은 순서가 멜로디로 들립니다.', ask: '눈을 감고 듣고 “방금 어느 카드였을까?” 하고 맞혀 봐도 재미있습니다.' },
-  { name: '쉬는 시간', what: '정한 시간만큼 놀면 문제와 문제 사이에 쉬는 화면이 나옵니다. 20초 동안 별 열 개가 다 뜨면 다시 놀 수 있습니다. 5분 넘게 손대지 않았으면 쉰 것으로 보고 처음부터 셉니다. 아래 설정에서 시간을 바꾸거나 끌 수 있습니다.', ask: '같이 창밖을 보면서 무엇이 보이는지 말해 보세요. 그만하기로 했다면 이때가 멈추기 좋습니다.' },
+  { name: '쉬는 시간', what: '정한 시간만큼 놀면 문제와 문제 사이에 쉬는 화면이 나옵니다. 20초 동안 별 열 개가 다 뜨면 다시 놀 수 있습니다. 5분 넘게 손대지 않았으면 쉰 것으로 보고 처음부터 셉니다. 위의 설정에서 시간을 바꾸거나 끌 수 있습니다.', ask: '같이 창밖을 보면서 무엇이 보이는지 말해 보세요. 그만하기로 했다면 이때가 멈추기 좋습니다.' },
   { name: '오늘의 놀이', what: `전에 푼 문제, 새 문제, 깜짝 문제를 날마다 하나씩 골라 줍니다. 여러 번 틀렸던 문제가 하루걸러 다시 나옵니다. 순서 문제를 ${MAKE_OPENS_AFTER}개 풀면 홈 아래에 “오늘 놀이” 단추가 생깁니다.`, ask: '무엇을 할지 고르기 어려워하면 이것만 해도 충분합니다.' },
   { name: '깜짝 문제', what: `풀 때마다 새 길이 나오고 조금씩 멀어지며, 여섯 번째부터 사과도 나옵니다. 순서 문제를 ${MAKE_OPENS_AFTER}개 풀면 열립니다.`, ask: '끝이 없으니 “도장 받을 때까지만 하자”처럼 미리 정하고 시작하세요.' },
   { name: '둘이서', what: `한 사람은 별, 한 사람은 사과가 되어 카드를 한 장씩 번갈아 놓습니다. 순서 문제를 ${MAKE_OPENS_AFTER}개 풀면 열립니다.`, ask: '“왜 그 카드를 놓았어?” 하고 서로 물어보세요. 어른이 가끔 틀려 주면 아이가 고치며 배웁니다.' },
@@ -46,21 +46,6 @@ export function Grownup() {
           <ul className="stuck-list">{stuck.map(level => <li key={level.id}><b>{levelName(level as Level & { stage: Stage })}</b>: {progress.fails[level.id]}번 틀리고 {progress.done.includes(level.id) ? '풀었어요' : '아직 푸는 중이에요'}</li>)}</ul>
         </> : <p>{STUCK}번 이상 틀린 문제는 아직 없습니다. 생기면 여기에 보여 드립니다.</p>}
       </section>
-      <News />
-      <section>
-        <h2>이렇게 해 보세요</h2>
-        <p>하루 10~15분, 2~3문제면 충분합니다. 처음 몇 번은 옆에서 같이 해 주세요. 틀려도 점수가 깎이지 않고, 두 번째부터 힌트가 나옵니다.</p>
-        <dl>{GUIDE.map(item => <div key={item.name}><dt>{item.name}</dt><dd>{item.what} {item.ask}</dd></div>)}</dl>
-        <p>하루에 {DAILY_GOAL}개를 풀면 오늘의 도장을 받습니다. 이미 푼 문제를 다시 풀어도 셉니다. 빠진 날이 있어도 잃는 것은 없으니, 도장을 받으면 쉬게 해 주세요. 도장이 모이면 지렁이 몸 색을 하나씩 고를 수 있습니다.</p>
-        <p>한 단계를 모두 풀면 상장을 받습니다. 이름을 써서 종이로 뽑을 수 있고, 지도의 메달을 누르면 다시 볼 수 있습니다. 모든 문제를 풀면 졸업장이 나옵니다.</p>
-        <p>모두 풀었다면 ScratchJr나 엔트리로 넘어가기 좋습니다.</p>
-      </section>
-      <section>
-        <h2>앱처럼 쓰기</h2>
-        <p>홈 화면에 두면 아이콘을 눌러 바로 열 수 있고, 인터넷이 없어도 됩니다.</p>
-        <p><b>아이패드·아이폰</b>: Safari의 공유 단추에서 “홈 화면에 추가”를 누릅니다. 별은 Safari와 따로 저장되니, 먼저 추가하고 그 아이콘으로 시작하세요.</p>
-        <p><b>안드로이드·컴퓨터</b>: Chrome 메뉴에서 “홈 화면에 추가”나 “설치”를 누릅니다.</p>
-      </section>
       <section>
         <h2>설정</h2>
         <label className="setting"><input type="checkbox" checked={!progress.muted} onChange={event => progressStore.set({ muted: !event.target.checked })} />효과음과 자동으로 읽어 주기</label>
@@ -71,6 +56,13 @@ export function Grownup() {
           </select>
         </label>
         <label className="setting"><input type="checkbox" checked={progress.unlockAll} onChange={event => progressStore.set({ unlockAll: event.target.checked })} />모든 문제 열기</label>
+      </section>
+      <News />
+      <section>
+        <h2>앱처럼 쓰기</h2>
+        <p>홈 화면에 두면 아이콘을 눌러 바로 열 수 있고, 인터넷이 없어도 됩니다.</p>
+        <p><b>아이패드·아이폰</b>: Safari의 공유 단추에서 “홈 화면에 추가”를 누릅니다. 별은 Safari와 따로 저장되니, 먼저 추가하고 그 아이콘으로 시작하세요.</p>
+        <p><b>안드로이드·컴퓨터</b>: Chrome 메뉴에서 “홈 화면에 추가”나 “설치”를 누릅니다.</p>
       </section>
       <section>
         <h2>기록</h2>
@@ -83,6 +75,15 @@ export function Grownup() {
             <button type="button" className="plain-button" onClick={() => setAsking(false)}>그대로 두기</button>
           </div>
         ) : <button type="button" className="plain-button" onClick={() => setAsking(true)}>기록 지우기</button>}
+      </section>
+      <section>
+        <h2>이렇게 해 보세요</h2>
+        <p>하루 10~15분, 2~3문제면 충분합니다. 처음 몇 번은 옆에서 같이 해 주세요. 틀려도 점수가 깎이지 않고, 두 번째부터 힌트가 나옵니다.</p>
+        {/* 스무 가지를 다 펼치면 휴대폰에서 화면 여덟 장이 넘는다. 궁금한 것만 펼쳐 본다. */}
+        <div className="guide">{GUIDE.map(item => <details key={item.name}><summary>{item.name}</summary><p>{item.what} {item.ask}</p></details>)}</div>
+        <p>하루에 {DAILY_GOAL}개를 풀면 오늘의 도장을 받습니다. 이미 푼 문제를 다시 풀어도 셉니다. 빠진 날이 있어도 잃는 것은 없으니, 도장을 받으면 쉬게 해 주세요. 도장이 모이면 지렁이 몸 색을 하나씩 고를 수 있습니다.</p>
+        <p>한 단계를 모두 풀면 상장을 받습니다. 이름을 써서 종이로 뽑을 수 있고, 지도의 메달을 누르면 다시 볼 수 있습니다. 모든 문제를 풀면 졸업장이 나옵니다.</p>
+        <p>모두 풀었다면 ScratchJr나 엔트리로 넘어가기 좋습니다.</p>
       </section>
       <p className="version">꼬마 코딩 {import.meta.env.VITE_VERSION}</p>
     </div></main>
