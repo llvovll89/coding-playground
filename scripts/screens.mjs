@@ -354,7 +354,10 @@ async function check({ name, width, height, touch }, part) {
       await press(button('출발')); await says('별을 먹었어');
       if (number === 1) await press(button('또 다른 길'));
     }
-    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('kids-coding:progress-v1')).surprises), 2, '깜짝 문제 수');
+    // 풀었다는 말이 먼저 나오고 기록은 바로 뒤에 저장된다. 저장될 때까지 기다리고, 끝내 다르면 아래에서 실제 수를 알린다
+    const surprises = () => JSON.parse(localStorage.getItem('kids-coding:progress-v1')).surprises;
+    await page.waitForFunction(`(${surprises})() >= 2`).catch(() => {});
+    assert.equal(await page.evaluate(surprises), 2, '깜짝 문제 수');
 
     // 모자: 별이 모자라면 잠겨 있고, 모은 만큼만 쓸 수 있다
     await patchSaved({ done: ['seq-1', 'seq-2', 'seq-3'] });
@@ -799,7 +802,10 @@ async function check({ name, width, height, touch }, part) {
     await page.reload(); await card('오른쪽');
     assert.equal(await page.getByRole('link', { name: '길 고치기' }).count(), 0);
     await press(button('출발')); await page.getByRole('link', { name: '처음으로', exact: true }).waitFor();
-    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('kids-coding:progress-v1')).maps.length), 2, '만든 길과 받은 길 저장');
+    // 깜짝 문제 수와 같은 까닭으로 저장될 때까지 기다린다
+    const maps = () => JSON.parse(localStorage.getItem('kids-coding:progress-v1')).maps.length;
+    await page.waitForFunction(`(${maps})() >= 2`).catch(() => {});
+    assert.equal(await page.evaluate(maps), 2, '만든 길과 받은 길 저장');
 
     // 노치가 있는 휴대폰을 눕혔을 때: 놀이 자리와 조작판이 가려지지 않는다
     if (name === 'phone-wide') {
