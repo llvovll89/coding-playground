@@ -5,6 +5,7 @@ import { TopBar } from '../components/Chrome';
 import { levelName, levelsOf, STAGES, stageOf, type Level, type Stage } from '../core/levels';
 import { REST_CHOICES } from '../core/rest';
 import { DAILY_GOAL } from '../core/stamps';
+import { useInstall } from '../pwa';
 import { EMPTY, MAKE_OPENS_AFTER, STUCK, progressStore, starsIn, stuckLevels, useProgress } from '../core/progress';
 
 const GUIDE = [
@@ -35,6 +36,7 @@ export function Grownup() {
   // 홈 지도의 맨 아래에서 들어오므로, 그대로 두면 제목과 홈 단추가 화면 위로 벗어난다.
   useLayoutEffect(() => { window.scrollTo(0, 0); }, []);
   const [asking, setAsking] = useState(false);
+  const install = useInstall();
   return (
     <main className="world world-soil"><div className="grownup">
       <TopBar title="어른 화면" />
@@ -62,6 +64,7 @@ export function Grownup() {
       <section>
         <h2>앱처럼 쓰기</h2>
         <p>홈 화면에 두면 아이콘을 눌러 바로 열 수 있고, 인터넷이 없어도 됩니다.</p>
+        {install && <button type="button" className="plain-button" onClick={install}>이 기기에 설치</button>}
         <p><b>아이패드·아이폰</b>: Safari의 공유 단추에서 “홈 화면에 추가”를 누릅니다. 별은 Safari와 따로 저장되니, 먼저 추가하고 그 아이콘으로 시작하세요.</p>
         <p><b>안드로이드·컴퓨터</b>: Chrome 메뉴에서 “홈 화면에 추가”나 “설치”를 누릅니다.</p>
       </section>

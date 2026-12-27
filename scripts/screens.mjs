@@ -313,6 +313,10 @@ async function check({ name, width, height, touch }, part) {
   await page.getByLabel('안내를 저절로 읽어 주기').uncheck();
   assert.deepEqual(await page.evaluate(() => { const { muted, noRead } = JSON.parse(localStorage.getItem('kids-coding:progress-v1')); return { muted, noRead }; }), { muted: false, noRead: true }, '읽어 주기만 꺼야 함');
   await page.getByLabel('안내를 저절로 읽어 주기').check(); assert.ok(await page.getByLabel('효과음').isChecked());
+  // 설치 단추는 브라우저가 설치할 수 있다고 알릴 때만 나오고, 한 번 물어본 뒤에는 사라진다
+  assert.equal(await button('이 기기에 설치').count(), 0, '설치할 수 없는데 단추가 나옴');
+  await page.evaluate(() => { window.asked = 0; dispatchEvent(Object.assign(new Event('beforeinstallprompt', { cancelable: true }), { prompt: async () => { window.asked++; } })); });
+  await press(button('이 기기에 설치')); await button('이 기기에 설치').waitFor({ state: 'detached' }); assert.equal(await page.evaluate(() => window.asked), 1, '설치 창을 띄우지 않음');
   await fits('어른 화면'); await page.screenshot({ path: `output/${name}-6-grownup.png`, fullPage: true });
 
   // 고치기 6: 카드가 여섯 장인 가장 빽빽한 화면
