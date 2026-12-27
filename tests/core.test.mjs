@@ -562,7 +562,12 @@ test('함께 쓰는 아이: 새 아이는 처음부터 시작하고, 깨지거�
 
 test('기록 파일은 그대로 되살아나고, 다른 파일은 거절한다', () => {
   const progress = m.parseProgress(JSON.stringify({ input: 'touch', done: ['seq-1'], name: '하늘', hat: 'ribbon', color: 'mint', photo: 'data:image/png;base64,AA', maps: ['my-stoooooooooooooo'], stamps: ['2026-03-02'], fails: { 'seq-2': 3 }, awards: { seq: '2026-03-02' } }));
-  assert.deepEqual(m.readBackup(m.writeBackup(progress)), progress);
+  assert.deepEqual(m.readBackup(m.writeBackup(progress)), { progress, kids: [] });
+  // 함께 쓰는 아이들도 한 파일에 들어가고, 옛 판이 만든 파일(progress만 있음)도 열린다
+  const kids = [m.newKid(progress, '바다'), { ...m.newKid(progress, '구름'), done: ['seq-1', 'seq-2'] }];
+  assert.deepEqual(m.readBackup(m.writeBackup(progress, kids)), { progress, kids });
+  assert.deepEqual(m.readBackup(JSON.stringify({ app: 'kids-coding', version: 1, progress })), { progress, kids: [] });
+  assert.deepEqual(m.readBackup(JSON.stringify({ app: 'kids-coding', version: 2, progress, kids: 'x' })), { progress, kids: [] });
   for (const bad of ['', '{', 'null', '[]', '{"done":["seq-1"]}', '{"app":"kids-coding"}', '{"app":"other","progress":{}}']) assert.equal(m.readBackup(bad), null, bad);
 });
 

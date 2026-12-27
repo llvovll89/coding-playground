@@ -86,6 +86,20 @@ export const kidsStore = {
     const before = kidsStore.get();
     return index in before && change(takeTurn(before[index], now), before.map((kid, i) => (i === index ? now : kid)));
   },
+  /** 기록 파일에 든 아이들로 모두 바꾼다. 이 기기에 있던 아이들은 지워진다. */
+  restore(next: Progress, rest: readonly Progress[]): boolean {
+    const now = progressStore.get();
+    const before = kidsStore.get();
+    // 먼저 비우고 채운다. 그래야 다 바꾼 뒤보다 자리를 더 쓰는 순간이 없고, 도중에 꺼져도 이 기기의 아이와 파일의 아이가 섞여 남지 않는다.
+    if (!save([]) || !progressStore.set(next) || !save(rest)) {
+      progressStore.set(now);
+      save(before);
+      return false;
+    }
+    turn++;
+    put(rest);
+    return true;
+  },
   remove(index: number): boolean {
     const rest = kidsStore.get().filter((_, i) => i !== index);
     if (!save(rest)) return false;

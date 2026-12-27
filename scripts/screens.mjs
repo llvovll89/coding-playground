@@ -780,8 +780,12 @@ async function check({ name, width, height, touch }, part) {
     assert.equal(await page.locator('.kid').count(), 2, '같은 아이가 두 번 나옴'); await press(button('좋아!'));
     assert.deepEqual(await others(), [['바다', 1]], '남은 사본을 치우지 않음');
 
+    // 파일 하나에 두 아이가 모두 들어간다
+    await page.goto(`${base}#/grownup`); await page.getByRole('heading', { name: '기록' }).waitFor();
+    const waiting = page.waitForEvent('download'); await press(button('파일로 저장')); const file = `output/${name}-kids-backup.json`; await (await waiting).saveAs(file);
+
     // 지울 때는 한 번 더 묻는다
-    await page.goto(`${base}#/grownup`); await press(button('바다 기록 지우기')); await page.getByText('바다의 별과 도장, 사진, 만든 길이 모두 지워집니다').waitFor();
+    await press(button('바다 기록 지우기')); await page.getByText('바다의 별과 도장, 사진, 만든 길이 모두 지워집니다').waitFor();
     assert.equal(await page.locator('.kid-list li').count(), 1, '묻기 전에 지워짐');
     await press(button('지우기')); await page.getByText('바다의 기록을 지웠습니다').waitFor(); assert.deepEqual(await others(), []);
 
@@ -791,6 +795,18 @@ async function check({ name, width, height, touch }, part) {
     await fits('네 명인 어른 화면'); await page.screenshot({ path: `output/${name}-82-kids-full.png`, fullPage: true });
     await page.goto(`${base}#/`); await page.locator('.map .here').waitFor(); await press(button('캐릭터 바꾸기'));
     assert.equal(await page.locator('.kid').count(), 4); await fits('네 명 고르기'); await shot('83-kids-four');
+
+    // 저장해 둔 파일을 불러오면 그때의 두 아이로 모두 바뀐다. 묻기 전에는 바뀌지 않는다
+    await page.goto(`${base}#/grownup`); await page.getByRole('heading', { name: '기록' }).waitFor();
+    await page.locator('input[type=file]').setInputFiles(file); await page.getByText('아이 2명(하늘 별 3개, 바다 별 1개)의 기록이 든 파일입니다. 이 기기에 있는 아이 4명의 기록은 모두 지워지고 바뀝니다.').waitFor();
+    assert.equal((await others()).length, 3, '묻기 전에 바뀜'); await fits('아이들 기록 불러오기');
+    await press(button('바꾸기')); await page.getByText('기록을 불러왔습니다').waitFor();
+    const back = await saved(); assert.deepEqual([back.name, back.done.length, back.hat], ['하늘', 3, 'ribbon']); assert.deepEqual(await others(), [['바다', 1]]);
+    await page.getByText('별 1개').waitFor(); assert.equal(await page.locator('.kid-list li').count(), 1);
+    // 한 아이만 든 파일은 지금 노는 아이의 자리에 들어간다. 이름이 같은 아이가 이미 있으면 알린다
+    await page.locator('input[type=file]').setInputFiles({ name: 'one.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'kids-coding', version: 1, progress: { name: '바다', done: ['seq-1', 'seq-2'] } })) });
+    await page.getByText('한 아이(바다)만 든 파일이라, 지금 노는 아이(하늘)의 자리에 들어가고').waitFor(); await page.getByText('이름이 같은 아이가 이미 있으니').waitFor(); await fits('한 아이 파일');
+    await press(button('그대로 두기')); assert.equal((await saved()).name, '하늘', '그대로 두었는데 바뀜');
   }
 
   async function offline() {

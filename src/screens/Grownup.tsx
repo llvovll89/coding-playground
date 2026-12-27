@@ -77,7 +77,7 @@ export function Grownup() {
       <section>
         <h2>기록</h2>
         <p>별, 도장, 논 시간, 이름, 사진, 만든 길은 이 기기의 브라우저에만 저장되고 밖으로 보내지 않습니다.</p>
-        {kids.length > 0 && <p>아래 단추는 지금 노는 아이({kidName(progress)})의 기록만 다룹니다.</p>}
+        {kids.length > 0 && <p>파일에는 모든 아이의 기록이 들어가고, “기록 지우기”는 지금 노는 아이({kidName(progress)})의 기록만 지웁니다.</p>}
         <Backup />
         {asking ? (
           <div className="flex flex-wrap items-center gap-2">
