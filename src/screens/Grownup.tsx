@@ -48,7 +48,8 @@ export function Grownup() {
       </section>
       <section>
         <h2>설정</h2>
-        <label className="setting"><input type="checkbox" checked={!progress.muted} onChange={event => progressStore.set({ muted: !event.target.checked })} />효과음과 자동으로 읽어 주기</label>
+        <label className="setting"><input type="checkbox" checked={!progress.muted} onChange={event => progressStore.set({ muted: !event.target.checked })} />효과음</label>
+        <label className="setting"><input type="checkbox" checked={!progress.noRead} onChange={event => progressStore.set({ noRead: !event.target.checked })} />안내를 저절로 읽어 주기</label>
         <label className="setting"><input type="checkbox" checked={progress.slow} onChange={event => progressStore.set({ slow: event.target.checked })} />지렁이가 천천히 움직이기</label>
         <label className="setting">쉬는 시간 알리기
           <select value={progress.restAfter} onChange={event => progressStore.set({ restAfter: Number(event.target.value) })}>

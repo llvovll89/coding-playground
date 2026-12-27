@@ -37,7 +37,7 @@ export function unlockSpeechOnFirstTap() {
 /** 안내가 바뀔 때마다 읽고, 화면을 떠나면 멈춘다. */
 export function useAutoSpeak(text: string) {
   useEffect(() => {
-    if (!progressStore.get().muted) speak(text);
+    if (!progressStore.get().noRead) speak(text);
   }, [text]);
   useEffect(() => () => synth?.cancel(), []);
 }

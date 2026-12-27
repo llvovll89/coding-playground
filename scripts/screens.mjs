@@ -309,6 +309,10 @@ async function check({ name, width, height, touch }, part) {
   assert.ok(await page.evaluate(() => { const top = name => [...document.querySelectorAll('.grownup h2')].find(el => el.textContent === name).getBoundingClientRect().top; return top('설정') < top('최근 7일') && top('기록') < top('이렇게 해 보세요'); }), '설정이 긴 글 뒤에 있음');
   assert.equal(await page.locator('.guide details[open]').count(), 0, '안내가 처음부터 펼쳐져 있음');
   await press(page.locator('.guide summary', { hasText: '쉬는 시간' })); await page.getByText('20초 동안 별 열 개가').waitFor();
+  // 읽어 주기만 꺼도 효과음은 그대로다
+  await page.getByLabel('안내를 저절로 읽어 주기').uncheck();
+  assert.deepEqual(await page.evaluate(() => { const { muted, noRead } = JSON.parse(localStorage.getItem('kids-coding:progress-v1')); return { muted, noRead }; }), { muted: false, noRead: true }, '읽어 주기만 꺼야 함');
+  await page.getByLabel('안내를 저절로 읽어 주기').check(); assert.ok(await page.getByLabel('효과음').isChecked());
   await fits('어른 화면'); await page.screenshot({ path: `output/${name}-6-grownup.png`, fullPage: true });
 
   // 고치기 6: 카드가 여섯 장인 가장 빽빽한 화면

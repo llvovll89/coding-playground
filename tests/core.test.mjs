@@ -142,6 +142,11 @@ test('기록이 깨져 있어도 살릴 수 있는 것은 살린다', () => {
   for (const raw of [null, '', '{', '3', 'null', '[]']) assert.deepEqual(m.parseProgress(raw), m.EMPTY);
   const saved = m.parseProgress(JSON.stringify({ input: 'pen', done: ['seq-1', 'seq-1', 7, 'gone'], muted: 'yes', photo: 'https://x/y.png', unlockAll: true }));
   assert.deepEqual(saved, { ...m.EMPTY, done: ['seq-1'], unlockAll: true });
+  // 효과음과 읽어 주기를 한 번에 끄던 옛 기록은 둘 다 꺼진 채로 열리고, 그 뒤로는 따로 켜고 끈다
+  const sound = record => { const { muted, noRead } = m.parseProgress(JSON.stringify(record)); return { muted, noRead }; };
+  assert.deepEqual(sound({ muted: true }), { muted: true, noRead: true });
+  assert.deepEqual(sound({ muted: true, noRead: false }), { muted: true, noRead: false });
+  assert.deepEqual(sound({ noRead: true }), { muted: false, noRead: true });
 });
 
 test('문제는 차례로 열리고, 고치기는 순서 다섯 개 뒤에 열린다', () => {

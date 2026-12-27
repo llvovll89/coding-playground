@@ -15,8 +15,10 @@ export interface Progress extends Stamps {
   input: InputKind | null;
   done: readonly string[];
   unlockAll: boolean;
-  /** 효과음과 자동 읽기만 끈다. 스피커 버튼은 그대로 읽어 준다. */
+  /** 효과음을 끈다. */
   muted: boolean;
+  /** 안내를 저절로 읽어 주지 않는다. 스피커 버튼은 그대로 읽어 준다. */
+  noRead: boolean;
   /** 지렁이가 천천히 움직인다. */
   slow: boolean;
   /** 이만큼(분) 놀면 쉬는 시간을 알린다. 0이면 알리지 않는다. */
@@ -47,7 +49,7 @@ export interface Progress extends Stamps {
 export type AwardId = Stage | 'all';
 export const NAME_MAX = 10;
 
-export const EMPTY: Progress = { input: null, done: [], unlockAll: false, muted: false, slow: false, restAfter: 15, photo: null, maps: [], surprises: 0, hat: 'sprout', color: 'pink', fails: {}, name: '', lessons: [], awards: {}, log: [], plan: null, day: '', solved: 0, stamps: [] };
+export const EMPTY: Progress = { input: null, done: [], unlockAll: false, muted: false, noRead: false, slow: false, restAfter: 15, photo: null, maps: [], surprises: 0, hat: 'sprout', color: 'pink', fails: {}, name: '', lessons: [], awards: {}, log: [], plan: null, day: '', solved: 0, stamps: [] };
 export const PROGRESS_KEY = storageKey('progress-v1');
 /** 순서 별을 이만큼 모으면 길을 만들고 깜짝 문제를 풀 수 있다. */
 export const MAKE_OPENS_AFTER = 5;
@@ -65,6 +67,8 @@ export function parseProgress(raw: string | null): Progress {
     done: Array.isArray(v.done) ? [...new Set(v.done.filter((id): id is string => typeof id === 'string' && KNOWN.has(id)))] : [],
     unlockAll: v.unlockAll === true,
     muted: v.muted === true,
+    // 둘을 한 번에 끄던 옛 기록은 읽어 주기도 꺼진 채로 둔다.
+    noRead: typeof v.noRead === 'boolean' ? v.noRead : v.muted === true,
     slow: v.slow === true,
     restAfter: isRestAfter(v.restAfter) ? v.restAfter : EMPTY.restAfter,
     photo: typeof v.photo === 'string' && v.photo.startsWith('data:image/') ? v.photo : null,
