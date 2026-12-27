@@ -822,6 +822,15 @@ async function check({ name, width, height, touch }, part) {
     await page.waitForFunction(`(${maps})() >= 2`).catch(() => {});
     assert.equal(await page.evaluate(maps), 2, '만든 길과 받은 길 저장');
 
+    // 만든 길 보내기: 길이 담긴 주소만 나가고, 보내기 창을 못 쓰면 주소를 복사한다. 받은 주소는 그대로 열린다
+    await page.goto(`${base}#/grownup`); await page.getByRole('heading', { name: '만든 길 보내기' }).waitFor(); await fits('만든 길 보내기');
+    await page.evaluate(() => { window.sent = []; Object.defineProperty(navigator, 'share', { configurable: true, value: async ({ url }) => { if (window.noShare) throw new Error('막힘'); window.sent.push(url); } }); Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async text => { window.sent.push(`복사 ${text}`); } } }); });
+    await press(button('내가 만든 길 1 보내기')); await page.waitForFunction(() => window.sent.length === 1);
+    const link = await page.evaluate(() => window.sent[0]); assert.match(link, /#\/play\/my-[stoxa]{16}$/, '보낸 주소');
+    await page.evaluate(() => { window.noShare = true; }); await press(button('내가 만든 길 1 보내기')); await page.getByText('주소를 복사했습니다').waitFor();
+    assert.deepEqual(await page.evaluate(() => window.sent), [link, `복사 ${link}`]);
+    await page.goto(link); await page.getByRole('heading', { name: '내 길', exact: true }).waitFor();
+
     // 노치가 있는 휴대폰을 눕혔을 때: 놀이 자리와 조작판이 가려지지 않는다
     if (name === 'phone-wide') {
       const cdp = await context.newCDPSession(page);

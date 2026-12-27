@@ -149,7 +149,7 @@ button:disabled { cursor: default; }
   .title { font-size: 21px; }
   .card-name { display: none; }
   .tool .obstacle, .tool-art { width: 32px; height: 32px; }
-  .my-maps a { width: 44px; height: 44px; }
+  .my-maps :is(a, button) { width: 44px; height: 44px; }
 }
 /* 옆으로 눕힌 휴대폰은 높이가 모자라서, 조작판이 제목 줄 옆자리까지 쓴다. */
 @media (max-height: 480px) and (orientation: landscape) {
@@ -374,7 +374,8 @@ button.cell:active::before { filter: brightness(.94); }
 .tool[aria-pressed='true'] { --face: var(--star); outline: 4px solid var(--ink); outline-offset: -1px; }
 .tool .obstacle, .tool-art { width: 38px; height: 38px; }
 .my-maps { display: flex; gap: 8px; overflow-x: auto; padding: 4px; margin: -4px 0; }
-.my-maps a { flex: none; width: 52px; height: 52px; padding: 4px; border-radius: 12px; background: #5fbf62; }
+.my-maps :is(a, button) { flex: none; width: 52px; height: 52px; padding: 4px; border-radius: 12px; background: #5fbf62; }
+.grownup .my-maps { max-width: 100%; margin: 0; }
 
 /* ---------- 연습 ---------- */
 .field { position: relative; min-height: 0; margin: 10px 14px 8px; overflow: hidden; background: var(--tile); border-radius: 44px 36px 48px 34px; box-shadow: 0 0 0 7px var(--hole); touch-action: none; }

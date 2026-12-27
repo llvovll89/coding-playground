@@ -1,6 +1,7 @@
 import { useLayoutEffect, useState } from 'react';
 import { Backup } from '../components/Backup';
 import { News } from '../components/News';
+import { SendMaps } from '../components/SendMaps';
 import { TopBar } from '../components/Chrome';
 import { levelName, levelsOf, STAGES, stageOf, type Level, type Stage } from '../core/levels';
 import { REST_CHOICES } from '../core/rest';
@@ -61,6 +62,7 @@ export function Grownup() {
         <label className="setting"><input type="checkbox" checked={progress.unlockAll} onChange={event => progressStore.set({ unlockAll: event.target.checked })} />모든 문제 열기</label>
       </section>
       <News />
+      <SendMaps />
       <section>
         <h2>앱처럼 쓰기</h2>
         <p>홈 화면에 두면 아이콘을 눌러 바로 열 수 있고, 인터넷이 없어도 됩니다.</p>
