@@ -77,6 +77,7 @@ https 주소나 localhost로 열면 홈 화면에 설치할 수 있고, 한 번 
 - `src/core/`: 규칙, 힌트, 문제, 진행 저장. 화면과 떨어져 있어 테스트하기 쉽습니다.
 - `src/screens/`, `src/components/`: 화면
 - `src/audio/`: 효과음과 읽어 주기
+- `src/afterGo.ts`, `src/afterSteps.ts`, `src/ignorePresses.ts`: 아이가 빠르게 두 번 누를 때 둘째 누름이 같은 자리에 새로 생긴 단추(출발 뒤의 멈춤, 끝난 뒤의 빼기와 다음)에 닿지 않게 버립니다. 느린 기기에서는 누름이 늦게 처리되므로, 처리한 때가 아니라 누른 때로 가립니다.
 
 ## 검증
 
