@@ -35,7 +35,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 // 화면이나 갈래 이름을 주면 그것만 본다: npm run check:screens -- phone laptop offline
 const wanted = process.argv.slice(2);
 const views = VIEWS.filter((view, _, all) => !all.some(({ name }) => wanted.includes(name)) || wanted.includes(view.name));
-const PARTS = { lessons: '그림 설명', rules: '만약에·깜짝·모자', advanced: '반복·만들기', cards: '내 카드·놀이·어른 화면', reading: '맞혀 보기·사과·도장', basic: '기본', together: '그리기·둘이서·상장', daily: '한 칸씩·오늘의 놀이·옮기기', graduate: '졸업', rest: '쉬는 시간·소식', offline: '오프라인' };
+const PARTS = { lessons: '그림 설명', rules: '만약에·깜짝·모자', advanced: '반복·만들기', cards: '내 카드·놀이·어른 화면', reading: '맞혀 보기·사과·도장', basic: '기본', together: '그리기·둘이서·상장', daily: '한 칸씩·오늘의 놀이·옮기기', graduate: '졸업', rest: '쉬는 시간·소식', kids: '함께 쓰는 아이', offline: '오프라인' };
 // 오래 걸리는 갈래부터 늘어놓아야 마지막에 하나만 남아 기다리는 일이 없다. 오프라인은 화면 크기와 상관없어 한 번만 한다.
 const jobs = Object.keys(PARTS).filter((part, _, all) => !all.some(name => wanted.includes(name)) || wanted.includes(part)).flatMap(part => views.filter(view => part !== 'offline' || view === views[0]).map(view => ({ view, part })));
 
@@ -162,7 +162,7 @@ async function check({ name, width, height, touch }, part) {
   });
 
   /** 화면마다 여러 갈래를 따로 열어 동시에 돌린다. 저장소가 달라서 서로 영향을 주지 않는다. */
-  await { lessons, basic, advanced, rules, reading, cards, together, daily, graduate, rest, offline }[part]();
+  await { lessons, basic, advanced, rules, reading, cards, together, daily, graduate, rest, kids, offline }[part]();
   assert.deepEqual(errors, []);
   assert.deepEqual([...hard], [], '누르기 어려운 단추');
   await context.close();
@@ -738,6 +738,59 @@ async function check({ name, width, height, touch }, part) {
     await page.goto(`${base}#/play/seq-1`); await title('순서 1').waitFor(); await playFor(40);
     await page.goto(`${base}#/play/seq-2`); await title('순서 2').waitFor();
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('kids-coding:progress-v1')).restAfter), 0);
+  }
+
+  async function kids() {
+    // 순서 세 개를 풀고 리본을 쓴 아이가 혼자 쓰던 기기
+    await page.addInitScript(touch => { const key = 'kids-coding:progress-v1'; if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ input: touch ? 'touch' : 'mouse', name: '하늘', done: ['seq-1', 'seq-2', 'seq-3'], hat: 'ribbon', muted: true })); }, touch);
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('kids-coding:progress-v1')));
+    const others = () => page.evaluate(() => JSON.parse(localStorage.getItem('kids-coding:kids-v1') ?? '[]').map(kid => [kid.name, kid.done.length]));
+    const add = async name => { await page.getByLabel('새 아이 이름').fill(name); await press(button('아이 더하기')); };
+
+    // 혼자 쓰면 차례를 고르는 줄이 없다
+    await page.goto(`${base}#/`); await mapReady('혼자 쓰는 홈'); await press(button('캐릭터 바꾸기'));
+    assert.equal(await page.locator('.kids').count(), 0, '혼자인데 차례를 고르게 함'); await press(button('좋아!'));
+
+    // 어른 화면에서 아이를 더한다. 빈 이름과 같은 이름은 받지 않는다
+    await page.goto(`${base}#/grownup`); await page.getByRole('heading', { name: '함께 쓰는 아이' }).waitFor();
+    assert.equal(await page.getByLabel('지금 노는 아이').inputValue(), '하늘'); assert.ok((await page.getByLabel('지금 노는 아이').boundingBox()).width > 100, '이름 칸이 너무 좁음');
+    await press(button('아이 더하기')); await page.getByText('새 아이의 이름을 적어 주세요').waitFor();
+    await add('하늘'); await page.getByText('같은 이름의 아이가 이미 있습니다').waitFor();
+    await add('바다'); await page.getByText('지금부터 바다의 차례입니다').waitFor();
+    // 새 아이는 처음부터 시작하고, 소리 같은 기기 설정만 이어받는다. 먼저 있던 아이의 별은 그대로 남는다
+    const sea = await saved(); assert.deepEqual([sea.name, sea.done, sea.hat, sea.input, sea.muted], ['바다', [], 'sprout', touch ? 'touch' : 'mouse', true]);
+    assert.deepEqual(await others(), [['하늘', 3]]); await page.getByText('별 3개').waitFor();
+    await fits('아이를 더한 어른 화면'); await page.screenshot({ path: `output/${name}-80-kids-grownup.png`, fullPage: true });
+    // 바다 차례에 바꾼 설정: 천천히는 기기의 것이라 하늘에게도 가고, 모든 문제 열기는 바다만의 것이다
+    await page.getByLabel('지렁이가 천천히 움직이기').check(); await page.getByLabel('모든 문제 열기').check();
+
+    // 바다가 하나 풀고, 홈에서 하늘의 차례로 바꾼다. 하늘의 별이 돌아오고 바다의 별은 바다에게 남는다
+    await page.goto(`${base}#/play/seq-1`); await learn(); await card('오른쪽'); await press(button('출발')); await says('별을 먹었어');
+    await page.goto(`${base}#/`); await mapReady('바다의 홈'); await press(button('캐릭터 바꾸기'));
+    assert.equal(await page.locator('.kid').count(), 2); await fits('차례 고르기'); await shot('81-kids');
+    await press(button('하늘 차례로 바꾸기')); await page.getByRole('link', { name: '순서 3, 별을 모았어요' }).waitFor(); await mapReady('하늘의 홈');
+    assert.equal(await page.locator('dialog[open]').count(), 0, '바꾼 뒤에도 고르는 창이 남음');
+    const sky = await saved(); assert.deepEqual([sky.name, sky.done.length, sky.hat], ['하늘', 3, 'ribbon']); assert.deepEqual(await others(), [['바다', 1]]);
+    assert.deepEqual([sky.slow, sky.muted, sky.unlockAll], [true, true, false], '기기 설정은 따라가고 모든 문제 열기는 아이마다');
+    await page.reload(); await page.getByRole('link', { name: '순서 3, 별을 모았어요' }).waitFor();
+
+    // 바꾸는 도중에 꺼져서 지금 아이가 양쪽에 남아도 한 번만 나온다
+    await page.evaluate(() => { const key = 'kids-coding:kids-v1'; localStorage.setItem(key, JSON.stringify([...JSON.parse(localStorage.getItem(key)), JSON.parse(localStorage.getItem('kids-coding:progress-v1'))])); });
+    await page.reload(); await page.locator('.map .here').waitFor(); await press(button('캐릭터 바꾸기'));
+    assert.equal(await page.locator('.kid').count(), 2, '같은 아이가 두 번 나옴'); await press(button('좋아!'));
+    assert.deepEqual(await others(), [['바다', 1]], '남은 사본을 치우지 않음');
+
+    // 지울 때는 한 번 더 묻는다
+    await page.goto(`${base}#/grownup`); await press(button('바다 기록 지우기')); await page.getByText('바다의 별과 도장, 사진, 만든 길이 모두 지워집니다').waitFor();
+    assert.equal(await page.locator('.kid-list li').count(), 1, '묻기 전에 지워짐');
+    await press(button('지우기')); await page.getByText('바다의 기록을 지웠습니다').waitFor(); assert.deepEqual(await others(), []);
+
+    // 네 명이 차면 더 만들 수 없고, 넷이어도 고르는 줄이 화면에 들어간다
+    for (const kid of ['바다', '구름', '김하늘별님반짝이']) { await add(kid); await page.getByText(`지금부터 ${kid}의 차례입니다`).waitFor(); }
+    await page.getByText('4명이 모두 찼습니다').waitFor(); assert.equal(await button('아이 더하기').count(), 0);
+    await fits('네 명인 어른 화면'); await page.screenshot({ path: `output/${name}-82-kids-full.png`, fullPage: true });
+    await page.goto(`${base}#/`); await page.locator('.map .here').waitFor(); await press(button('캐릭터 바꾸기'));
+    assert.equal(await page.locator('.kid').count(), 4); await fits('네 명 고르기'); await shot('83-kids-four');
   }
 
   async function offline() {

@@ -13,7 +13,7 @@ import { CalendarStarIcon } from '@phosphor-icons/react/dist/icons/CalendarStar'
 import { GiftIcon } from '@phosphor-icons/react/dist/icons/Gift';
 import { UsersIcon } from '@phosphor-icons/react/dist/icons/Users';
 import { ImageIcon } from '@phosphor-icons/react/dist/icons/Image';
-import { Character, Worm } from '../components/Character';
+import { Character, KidFace, Worm } from '../components/Character';
 import { FindWorm } from '../components/FindWorm';
 import { HoldLink } from '../components/HoldLink';
 import { Hat } from '../components/Hat';
@@ -25,11 +25,13 @@ import { StarCount, StarShape } from '../components/Stars';
 import { LEVELS, levelName, levelsOf, stageOf, STAGES, type Level, type Stage } from '../core/levels';
 import { COLORS } from '../core/colors';
 import { HATS } from '../core/hats';
+import { kidName, kidsStore, useKids, useKidTurn } from '../core/kids';
 import { layoutMap, trailPath, type MapLayout, type Spot } from '../core/map';
 import { practicesFor, type InputKind } from '../core/practice';
 import { isAllDone, isLevelOpen, isMakeOpen, isStageDone, isStageOpen, nextUp, progressStore, starsIn, useProgress } from '../core/progress';
 import { WORLD_OF, type World } from '../core/world';
 import { shrinkPhoto } from '../photo';
+import { changePlayer } from '../rest';
 import { awardHref, hrefFor, learnHref, MAKE, PAIR, SURPRISE, TODAY } from '../route';
 
 const PRACTICE_ICON = { tap: HandTapIcon, drag: HandGrabbingIcon, hover: CursorIcon, click: MouseLeftClickIcon, keys: ArrowsOutCardinalIcon };
@@ -60,7 +62,9 @@ const ROWS: Record<Stage, { wide: number[]; narrow: number[] }> = {
 
 export function Home() {
   const { input } = useProgress();
-  return input ? <JourneyMap input={input} /> : <ChooseInput />;
+  // 다른 아이의 차례가 되면 지도를 새로 그려서 그 아이의 지렁이가 있는 곳부터 보여 준다.
+  const turn = useKidTurn();
+  return input ? <JourneyMap key={turn} input={input} /> : <ChooseInput />;
 }
 
 function JourneyMap({ input }: { input: InputKind }) {
@@ -200,7 +204,9 @@ function Stone({ href, world, spot, name, caption, open, done, next, here, child
 }
 
 function CharacterButton() {
-  const { photo, hat, color, done, stamps } = useProgress();
+  const progress = useProgress();
+  const { photo, hat, color, done, stamps } = progress;
+  const kids = useKids();
   const dialog = useRef<HTMLDialogElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const [problem, setProblem] = useState('');
@@ -210,7 +216,11 @@ function CharacterButton() {
     event.target.value = '';
     if (!picked) return;
     try {
-      const saved = progressStore.set({ photo: await shrinkPhoto(picked) });
+      const turn = kidsStore.turn();
+      const small = await shrinkPhoto(picked);
+      // 사진을 줄이는 사이에 차례가 바뀌었으면 다른 아이의 얼굴이 되므로 버린다.
+      if (kidsStore.turn() !== turn) return;
+      const saved = progressStore.set({ photo: small });
       // 저장 못 한 사진을 들고 있으면 그 뒤에 모은 별까지 저장되지 않는다.
       if (!saved) progressStore.set({ photo });
       setProblem(saved ? '' : '저장할 자리가 모자라서 사진을 넣지 못했어요.');
@@ -219,12 +229,23 @@ function CharacterButton() {
     }
   }
 
+  function swap(index: number) {
+    changePlayer();
+    if (!kidsStore.switchTo(index)) setProblem('저장할 자리가 모자라서 바꾸지 못했어요.');
+  }
+
   return (
     <>
       <button type="button" className="round-button avatar" aria-label="캐릭터 바꾸기" onClick={() => { setProblem(''); dialog.current?.showModal(); }}><Character className="size-full" /></button>
       <dialog ref={dialog} className="picker" aria-labelledby="picker-title" onClick={event => { if (event.target === dialog.current) dialog.current?.close(); }}>
         <div className="grid gap-4 p-5">
           <h2 id="picker-title" className="title text-center">누구랑 할까?</h2>
+          {kids.length > 0 && (
+            <div className="kids" role="group" aria-label="누구 차례인지 고르기">
+              <button type="button" className="kid" aria-pressed="true" aria-label={`${kidName(progress)}, 지금 차례`}><KidFace kid={progress} className="size-12" /><span aria-hidden="true">{kidName(progress)}</span></button>
+              {kids.map((kid, i) => <button key={i} type="button" className="kid" aria-pressed="false" aria-label={`${kidName(kid)} 차례로 바꾸기`} onClick={() => swap(i)}><KidFace kid={kid} className="size-12" /><span aria-hidden="true">{kidName(kid)}</span></button>)}
+            </div>
+          )}
           <div className="flex gap-3">
             <button type="button" className="choice" aria-pressed={!photo} onClick={() => progressStore.set({ photo: null })}><Worm className="size-20" hat={hat} />지렁이</button>
             <button type="button" className="choice" aria-pressed={!!photo} onClick={() => file.current?.click()}>

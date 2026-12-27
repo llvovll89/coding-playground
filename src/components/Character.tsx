@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import type { Dir } from '../core/engine';
 import type { HatId } from '../core/hats';
-import { useProgress } from '../core/progress';
+import { useProgress, type Progress } from '../core/progress';
 import { Hat } from './Hat';
 
 export type Mood = 'happy' | 'oops' | 'yum' | 'sleepy';
@@ -11,6 +11,11 @@ interface Props { className?: string; mood?: Mood; /** 이쪽을 바라본다. *
 export function Character({ className = '', ...face }: Props) {
   const { photo, hat } = useProgress();
   return photo ? <PhotoFace className={className} photo={photo} hat={hat} /> : <Worm className={className} hat={hat} {...face} />;
+}
+
+/** 지금 놀지 않는 아이의 얼굴. 그 아이의 사진, 모자, 몸 색으로 그린다. */
+export function KidFace({ kid, className = '' }: { kid: Pick<Progress, 'photo' | 'hat' | 'color'>; className?: string }) {
+  return <span className={`block flex-none ${className}`} data-worm={kid.color}>{kid.photo ? <PhotoFace className="size-full" photo={kid.photo} hat={kid.hat} /> : <Worm className="size-full" hat={kid.hat} />}</span>;
 }
 
 /** 사진도 지렁이 머리와 같은 크기로 오려서 모자를 씌운다. */

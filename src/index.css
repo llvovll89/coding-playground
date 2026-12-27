@@ -322,6 +322,11 @@ button.cell:active::before { filter: brightness(.94); }
 .colors .hat span svg { width: 16px; height: 16px; }
 .color-dot { width: 34px; height: 34px; border-radius: 50%; background: var(--worm); box-shadow: inset 0 0 0 3px var(--worm-edge); }
 .hat:disabled .color-dot { opacity: .35; }
+/* 한 기기를 같이 쓰는 아이들. 지금 차례인 아이에게 테두리가 있다. */
+.kids { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.kid { display: grid; justify-items: center; gap: 2px; min-width: 0; padding: 6px 2px 5px; border-radius: 18px; background: #ece6f5; font-size: 14px; font-weight: 800; line-height: 1.2; }
+.kid span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kid[aria-pressed='true'] { outline: 5px solid var(--go-edge); }
 .new-hat span { width: 40px; }
 .new-hat span svg { width: 100%; }
 .new-hat { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 6px; border-radius: 20px; background: #fff0c2; font-size: 18px; font-weight: 800; }
@@ -537,6 +542,9 @@ a.stone:active { transform: translateY(4px); }
 .night-stars .lit { opacity: 1; filter: none; }
 .night-worm { width: min(170px, 26vh); height: min(170px, 26vh); }
 .say > p:first-child { padding-left: 10px; }
+.name-box, .setting input.name-box { width: 9.5em; height: auto; min-height: 44px; padding: 0 12px; border: 2px solid var(--ink); border-radius: 14px; background: #fff; color: inherit; font: inherit; cursor: text; }
+.kid-list { width: 100%; display: grid; gap: 8px; }
+.kid-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .setting select { min-height: 44px; padding: 0 12px; border: 2px solid var(--ink); border-radius: 14px; background: #fff; color: inherit; font: inherit; }
 
 /* 첫 문제의 손가락. 카드는 글자를 가리지 않게 위에서 아래로 짚고, 출발은 글자 옆 빈자리에 둔다. */

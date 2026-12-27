@@ -18,6 +18,11 @@ function pressed() {
   clock = next;
   if (unsaved >= 60_000) saveTime();
 }
+/** 다른 아이의 차례가 될 때 바꾸기 전에 부른다. 앞 아이가 논 시간을 그 아이에게 적고 처음부터 센다. */
+export function changePlayer() {
+  saveTime();
+  clock = NEW_CLOCK;
+}
 /** 쉬기 시작한 때. 쉬는 중이 아니면 null. 화면을 옮겨 다녀도 이어지도록 컴포넌트 밖에 둔다. */
 let start: number | null = null;
 const listeners = new Set<() => void>();

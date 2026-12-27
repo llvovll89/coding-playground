@@ -4,7 +4,7 @@ import { loadBundle } from './bundle.mjs';
 
 const m = await loadBundle(`
   export * from './src/core/engine'; export * from './src/core/hint'; export * from './src/core/levels';
-  export * from './src/core/puzzle'; export * from './src/core/progress'; export * from './src/core/practice'; export * from './src/core/map'; export * from './src/core/repeat'; export * from './src/core/custom'; export * from './src/core/rules'; export * from './src/core/hats'; export * from './src/core/stamps'; export * from './src/core/guess'; export * from './src/core/mine'; export * from './src/core/daily'; export * from './src/core/backup'; export * from './src/core/turns'; export * from './src/core/colors'; export * from './src/core/rest'; export * from './src/core/log'; export * from './src/core/news'; export * from './src/core/lessons';
+  export * from './src/core/puzzle'; export * from './src/core/progress'; export * from './src/core/kids'; export * from './src/core/practice'; export * from './src/core/map'; export * from './src/core/repeat'; export * from './src/core/custom'; export * from './src/core/rules'; export * from './src/core/hats'; export * from './src/core/stamps'; export * from './src/core/guess'; export * from './src/core/mine'; export * from './src/core/daily'; export * from './src/core/backup'; export * from './src/core/turns'; export * from './src/core/colors'; export * from './src/core/rest'; export * from './src/core/log'; export * from './src/core/news'; export * from './src/core/lessons';
 `);
 const { LEVELS, DIRS } = m;
 /** 화살표 카드를 하나씩 놓는 문제. */
@@ -544,6 +544,20 @@ test('오늘의 놀이는 고른 것을 풀 때만 채워지고, 깨진 값은 �
   assert.equal(m.progressStore.get().plan.done.length, 2, '같은 날 다시 열어도 그대로');
   assert.deepEqual(m.readPlan({ day: '2026-02-01', items: ['seq-1', 'new'], done: ['new', 'x'] }), { day: '2026-02-01', items: ['seq-1', 'new'], done: ['new'] });
   for (const bad of [null, 'x', { day: 'x', items: ['new'] }, { day: '2026-02-01', items: ['nope'] }, { day: '2026-02-01', items: [] }]) assert.equal(m.readPlan(bad), null);
+});
+
+test('함께 쓰는 아이: 새 아이는 처음부터 시작하고, 깨지거나 겹친 기록은 버린다', () => {
+  const now = m.parseProgress(JSON.stringify({ input: 'touch', name: '하늘', done: ['seq-1'], muted: true, noRead: false, slow: true, restAfter: 10, unlockAll: true, hat: 'ribbon', stamps: ['2026-03-02'] }));
+  const kid = m.newKid(now, '바다');
+  assert.deepEqual(kid, { ...m.EMPTY, name: '바다', input: 'touch', muted: true, slow: true, restAfter: 10 });
+  assert.deepEqual(m.parseProgress(JSON.stringify(kid)), kid);
+  // 차례를 넘겨받으면 자기 기록에 지금 기기의 설정을 입는다. 모든 문제 열기는 자기 것 그대로다
+  assert.deepEqual(m.takeTurn(now, { ...kid, slow: false, restAfter: 0, unlockAll: false, input: 'mouse' }), { ...now, slow: false, restAfter: 0, input: 'mouse' });
+  assert.deepEqual([' ', ' 하늘 ', '바다'].map(name => m.nameProblem(name, [now])), ['empty', 'taken', null]);
+  // 바꾸는 도중에 꺼지면 지금 노는 아이가 나머지에도 남아 있다
+  assert.deepEqual(m.parseKids(JSON.stringify([kid, now, 3, null, [], 'x']), now), [kid]);
+  for (const raw of [null, '', '{', '{}', '3']) assert.deepEqual(m.parseKids(raw, now), []);
+  assert.equal(m.parseKids(JSON.stringify(Array.from({ length: 9 }, (_, i) => m.newKid(now, `아이${i}`))), now).length, m.MAX_KIDS - 1);
 });
 
 test('기록 파일은 그대로 되살아나고, 다른 파일은 거절한다', () => {

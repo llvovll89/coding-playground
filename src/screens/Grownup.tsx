@@ -1,11 +1,13 @@
 import { useLayoutEffect, useState } from 'react';
 import { Backup } from '../components/Backup';
+import { Kids } from '../components/Kids';
 import { News } from '../components/News';
 import { SendMaps } from '../components/SendMaps';
 import { TopBar } from '../components/Chrome';
 import { levelName, levelsOf, STAGES, stageOf, type Level, type Stage } from '../core/levels';
 import { REST_CHOICES } from '../core/rest';
 import { DAILY_GOAL } from '../core/stamps';
+import { kidName, useKids } from '../core/kids';
 import { useInstall } from '../pwa';
 import { EMPTY, MAKE_OPENS_AFTER, STUCK, progressStore, starsIn, stuckLevels, useProgress } from '../core/progress';
 
@@ -38,6 +40,7 @@ export function Grownup() {
   useLayoutEffect(() => { window.scrollTo(0, 0); }, []);
   const [asking, setAsking] = useState(false);
   const install = useInstall();
+  const kids = useKids();
   return (
     <main className="world world-soil"><div className="grownup">
       <TopBar title="어른 화면" />
@@ -61,6 +64,7 @@ export function Grownup() {
         </label>
         <label className="setting"><input type="checkbox" checked={progress.unlockAll} onChange={event => progressStore.set({ unlockAll: event.target.checked })} />모든 문제 열기</label>
       </section>
+      <Kids />
       <News />
       <SendMaps />
       <section>
@@ -73,6 +77,7 @@ export function Grownup() {
       <section>
         <h2>기록</h2>
         <p>별, 도장, 논 시간, 이름, 사진, 만든 길은 이 기기의 브라우저에만 저장되고 밖으로 보내지 않습니다.</p>
+        {kids.length > 0 && <p>아래 단추는 지금 노는 아이({kidName(progress)})의 기록만 다룹니다.</p>}
         <Backup />
         {asking ? (
           <div className="flex flex-wrap items-center gap-2">
