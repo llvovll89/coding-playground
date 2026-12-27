@@ -1,0 +1,791 @@
+/**
+ * 실제 브라우저로 처음부터 풀어 보며 확인한다. 화면은 output/에 남긴다.
+ * 실행: npm run build && npm run check:screens
+ */
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { availableParallelism } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium, webkit } from 'playwright-core';
+import { preview } from 'vite';
+
+/** 아이폰·아이패드의 Safari와 같은 계열의 엔진으로 본다. 진짜 기기는 아니어서 소리, 홈 화면에 추가, 화면 키보드는 볼 수 없다. */
+const SAFARI = process.argv.includes('safari');
+const VIEWS = SAFARI ? [
+  { name: 'iphone', width: 390, height: 664, touch: true },
+  { name: 'iphone-wide', width: 750, height: 342, touch: true },
+  { name: 'ipad', width: 820, height: 1106, touch: true },
+] : [
+  { name: 'phone', width: 360, height: 740, touch: true },
+  { name: 'phone-short', width: 360, height: 620, touch: true },
+  { name: 'phone-wide', width: 740, height: 360, touch: true },
+  { name: 'phone-small-wide', width: 640, height: 360, touch: true },
+  { name: 'phone-bars-wide', width: 780, height: 280, touch: true },
+  { name: 'tablet', width: 768, height: 1024, touch: true },
+  { name: 'laptop', width: 1280, height: 800, touch: false },
+];
+/** 지도에 놓인 문제들. 배우는 차례대로. */
+const LEVEL_IDS = Object.entries({ seq: 10, guess: 8, apple: 8, fix: 6, loop: 8, draw: 8, rule: 8, card: 8, turn: 8 }).flatMap(([stage, count]) => Array.from({ length: count }, (_, i) => `${stage}-${i + 1}`));
+/** 아이가 보는 속도 그대로 확인하는 화면. */
+const REAL_SPEED = ['phone', 'laptop', 'iphone'];
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAEBgIApD5fRAAAAABJRU5ErkJggg==', 'base64');
+
+// 화면이나 갈래 이름을 주면 그것만 본다: npm run check:screens -- phone laptop offline
+const wanted = process.argv.slice(2);
+const views = VIEWS.filter((view, _, all) => !all.some(({ name }) => wanted.includes(name)) || wanted.includes(view.name));
+const PARTS = { rules: '만약에·깜짝·모자', advanced: '반복·만들기', cards: '내 카드·놀이·어른 화면', reading: '맞혀 보기·사과·도장', basic: '기본', together: '그리기·둘이서·상장', daily: '한 칸씩·오늘의 놀이·옮기기', graduate: '졸업', rest: '쉬는 시간·소식', offline: '오프라인' };
+// 오래 걸리는 갈래부터 늘어놓아야 마지막에 하나만 남아 기다리는 일이 없다. 오프라인은 화면 크기와 상관없어 한 번만 한다.
+const jobs = Object.keys(PARTS).filter((part, _, all) => !all.some(name => wanted.includes(name)) || wanted.includes(part)).flatMap(part => views.filter(view => part !== 'offline' || view === views[0]).map(view => ({ view, part })));
+
+// 프로세스 하나가 서버와 모든 화면을 맡으면 그 하나가 막혀 다 같이 느려진다. 여럿이 나눠 맡고, 저마다 서버와 크롬을 따로 띄운다.
+// 여섯 개쯤부터는 크롬이 화면을 그리는 속도가 한계라, 더 늘려도 빨라지지 않고 시간 초과만 난다.
+const WORKERS = Math.min(6, Math.max(1, Math.floor(availableParallelism() / 2)), Math.ceil(jobs.length / 2));
+const EACH = availableParallelism() >= 12 ? 2 : 1;
+if (process.env.SCREENS_WORKER === undefined) {
+  mkdirSync('output', { recursive: true });
+  const codes = await Promise.all(Array.from({ length: WORKERS }, (_, worker) => new Promise(resolve => {
+    spawn(process.execPath, [fileURLToPath(import.meta.url), ...wanted], { env: { ...process.env, SCREENS_WORKER: String(worker) }, stdio: 'inherit' }).on('exit', resolve);
+  })));
+  process.exit(codes.every(code => code === 0) ? 0 : 1);
+}
+const worker = Number(process.env.SCREENS_WORKER);
+const mine = jobs.filter((_, i) => i % WORKERS === worker);
+
+/** 주소를 옮긴 호스팅을 흉내 낸다. */
+const moved = { name: 'moved', configurePreviewServer(server) { server.middlewares.use('/old', (_, response) => { response.writeHead(302, { location: '/?moved' }); response.end(); }); } };
+const server = await preview({ plugins: [moved], preview: { port: 4179 + worker * 10, strictPort: false }, logLevel: 'error' });
+const base = server.resolvedUrls.local[0];
+/** 이 버전에 맞는 WebKit이 없으면, 다른 프로젝트에서 받아 둔 것 가운데 가장 새것을 쓴다. */
+function webkitPath() {
+  const wantedPath = webkit.executablePath();
+  if (existsSync(wantedPath)) return wantedPath;
+  const [folder] = wantedPath.match(/^.*webkit-\d+/) ?? [''];
+  const home = dirname(folder);
+  const found = existsSync(home) ? readdirSync(home).filter(item => /^webkit-\d+$/.test(item)).sort((a, b) => b.slice(7) - a.slice(7)).map(item => join(home, item) + wantedPath.slice(folder.length)).find(path => existsSync(path)) : undefined;
+  return found ?? wantedPath;
+}
+const browser = SAFARI ? await webkit.launch({ executablePath: webkitPath() }) : await chromium.launch({ channel: 'chrome' });
+
+async function check({ name, width, height, touch }, part) {
+  // 저장해 두기(sw.js)는 offline 갈래에서만 켠다. 화면마다 글꼴을 모두 내려받으면 느려진다.
+  const context = await browser.newContext({ serviceWorkers: part === 'offline' ? 'allow' : 'block', viewport: { width, height }, hasTouch: touch, isMobile: touch, locale: 'ko-KR' });
+  // 나머지 화면은 배치가 다를 뿐이라 지렁이 걸음(0.4~0.7초)만 빨리 돌린다. 실제 속도는 아래 두 화면에서 본다.
+  if (!REAL_SPEED.includes(name)) await context.addInitScript(() => { const wait = window.setTimeout; window.setTimeout = (run, ms, ...rest) => wait(run, ms >= 400 && ms <= 700 ? ms * .35 : ms, ...rest); });
+  const page = await context.newPage();
+  page.setDefaultTimeout(9000);
+  const errors = [];
+  /** 누르기 어려운 단추. 여러 화면의 것을 모아 끝에 한꺼번에 알린다. */
+  const hard = new Set();
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+
+  const shot = label => page.screenshot({ path: `output/${name}-${label}.png` });
+  const press = target => (touch ? target.tap() : target.click());
+  const button = text => page.getByRole('button', { name: text, exact: true });
+  const card = text => press(button(`${text} 카드 놓기`));
+  /** 기다리던 말이 안 나오면, 그때 화면에 있던 말과 카드를 함께 알린다. */
+  const says = text => page.getByRole('status').filter({ hasText: new RegExp(text) }).waitFor().catch(async error => {
+    const now = await page.evaluate(() => ({ 말: document.querySelector('.say p')?.textContent, 카드: [...document.querySelectorAll('.program .card')].map(el => el.getAttribute('aria-label') ?? el.textContent), 단추: [...document.querySelectorAll('.desk .big-button')].map(el => el.textContent), 주소: location.hash }));
+    throw new Error(`"${text}" 대신 ${JSON.stringify(now)}`, { cause: error });
+  });
+  /** 다른 탭에서 기록을 바꾼 것처럼 한다. 알리지 않고 저장소만 바꾸면, 앱이 화면을 떠나며 저장할 때 덮어쓴다. */
+  const patchSaved = patch => page.evaluate(patch => {
+    const key = 'kids-coding:progress-v1', newValue = JSON.stringify({ ...JSON.parse(localStorage.getItem(key)), ...patch });
+    localStorage.setItem(key, newValue); window.dispatchEvent(new StorageEvent('storage', { key, newValue }));
+  }, patch);
+  async function fits(label, oneScreen) {
+    const size = await page.evaluate(() => ({ w: document.documentElement.scrollWidth, h: document.documentElement.scrollHeight }));
+    assert.ok(size.w <= width, `${label}: 가로 넘침 ${size.w}`);
+    if (oneScreen) assert.ok(size.h <= height, `${label}: 세로 넘침 ${size.h}`);
+    const cut = await page.evaluate(() => [...document.querySelectorAll('button, a:not(.stone), .slot, .say p, .top-bar h1')].filter(el => el.checkVisibility() && el.scrollWidth > el.clientWidth + 1).map(el => el.textContent));
+    assert.deepEqual(cut, [], `${label}: 잘린 글자`);
+    // 아이 손가락으로 누르기에 너무 작거나, 화면을 읽어 주는 기능이 부를 이름이 없는 단추
+    const poor = await page.evaluate(() => [...document.querySelectorAll('button, a[href], label.setting')].filter(el => el.checkVisibility()).flatMap(el => {
+      const name = el.getAttribute('aria-label') ?? el.textContent.trim();
+      // 판의 칸은 길 크기에 따라 달라지고, 최소 크기를 아래에서 따로 본다. 누를 수 없는 보기용 카드는 작아도 된다.
+      const small = !el.matches('.cell, :disabled') && Math.min(el.offsetWidth, el.offsetHeight) < 40;
+      return !name ? [`이름 없음 ${el.className}`] : small ? [`${name} ${el.offsetWidth}x${el.offsetHeight}`] : [];
+    }));
+    poor.forEach(item => hard.add(`${label}: ${item}`));
+    if (!oneScreen) return;
+    const layout = await page.evaluate(() => {
+      const box = selector => document.querySelector(selector)?.getBoundingClientRect();
+      const desk = box('.desk');
+      const covered = [...document.querySelectorAll('header a, header button')].filter(el => { const b = el.getBoundingClientRect(); return b.right > desk.left && b.left < desk.right && b.bottom > desk.top && b.top < desk.bottom; }).length;
+      return { cell: box('.cell')?.width ?? null, covered, bottom: desk.bottom };
+    });
+    assert.ok(layout.cell === null || layout.cell >= 28, `${label}: 길이 너무 작음 ${layout.cell}`);
+    assert.equal(layout.covered, 0, `${label}: 위쪽 버튼이 가려짐`);
+    assert.ok(layout.bottom <= height, `${label}: 조작판이 아래로 넘침 ${layout.bottom}`);
+  }
+
+  /** 홈에서 서로 겹친 돌, 제목, 단추. */
+  const overlaps = () => page.evaluate(() => {
+    const was = scrollY; scrollTo(0, 0);
+    const items = [...document.querySelectorAll('.stone, .stone-caption, .here, .sign > *, .map-header > *:not(dialog), .map-footer > *')].map(el => ({ el, b: el.getBoundingClientRect() }));
+    const found = items.flatMap((p, i) => items.slice(i + 1).filter(q => !p.el.contains(q.el) && !(q.el.matches('.stone') && p.el.matches('.here')) && !(p.el.matches('.stone') && q.el.matches('.here')) && p.b.left < q.b.right && p.b.right > q.b.left && p.b.top < q.b.bottom && p.b.bottom > q.b.top).map(q => `${p.el.textContent}|${q.el.textContent}`));
+    scrollTo(0, was); return found;
+  });
+
+  /** 지렁이 찾기 단추가 가리는 것. 돌은 그쪽으로 더 스크롤하면 보이므로, 늘 떠 있거나 맨 끝에 있는 단추만 본다. */
+  const covered = () => page.evaluate(() => { const f = document.querySelector('.find-worm').getBoundingClientRect(); return [...document.querySelectorAll('.plays, .map-footer > *, .map-header > *:not(dialog)')].filter(el => { const b = el.getBoundingClientRect(); return b.left < f.right && b.right > f.left && b.top < f.bottom && b.bottom > f.top; }).map(el => el.textContent); });
+
+  /** 지렁이가 있는 돌이 화면 안에 보이고, 돌과 제목이 서로 가리지 않는다. */
+  async function mapReady(label) {
+    await page.locator('.map .here').waitFor();
+    const seen = await page.evaluate(() => { const b = document.querySelector('.here').parentElement.getBoundingClientRect(); const h = document.querySelector('.map-header'); const top = getComputedStyle(h).position === 'fixed' ? h.getBoundingClientRect().bottom : 0; return b.top >= top && b.bottom <= innerHeight; });
+    assert.ok(seen, `${label}: 지금 할 돌이 화면 밖`);
+    const hits = await overlaps();
+    assert.deepEqual(hits, [], `${label}: 겹침`);
+  }
+
+  /** 화면에 보이는 길을 읽어 별까지 가는 카드 이름을 찾는다. */
+  const wayOut = () => page.evaluate(() => {
+    const cells = [...document.querySelectorAll('.board > .cell')], cols = Number(document.querySelector('.board').style.getPropertyValue('--cols'));
+    const from = document.querySelector('.walker').style; const start = Number(from.getPropertyValue('--r')) * cols + Number(from.getPropertyValue('--c'));
+    const seen = new Set([start]); let edge = [[start, []]];
+    while (edge.length) {
+      const next = [];
+      for (const [at, names] of edge) {
+        if (cells[at].querySelector('.goal')) return names;
+        for (const [name, to, ok] of [['위', at - cols, at >= cols], ['아래', at + cols, at + cols < cells.length], ['왼쪽', at - 1, at % cols > 0], ['오른쪽', at + 1, at % cols < cols - 1]]) {
+          if (ok && !seen.has(to) && cells[to].classList.contains('path')) { seen.add(to); next.push([to, [...names, name]]); }
+        }
+      }
+      edge = next;
+    }
+  });
+
+  /** 화면마다 여러 갈래를 따로 열어 동시에 돌린다. 저장소가 달라서 서로 영향을 주지 않는다. */
+  await { basic, advanced, rules, reading, cards, together, daily, graduate, rest, offline }[part]();
+  assert.deepEqual(errors, []);
+  assert.deepEqual([...hard], [], '누르기 어려운 단추');
+  await context.close();
+
+  async function basic() {
+    await page.goto(base); await button(touch ? '손가락' : '마우스').waitFor();
+    await fits('고르기'); await page.waitForTimeout(1300); await shot('0-choose');
+    await press(page.getByRole('button', { name: touch ? '손가락' : '마우스', exact: true }));
+    await fits('홈'); await mapReady('홈'); await shot('1-home');
+
+    // 친해지기: 끌기
+    await page.goto(`${base}#/practice/${touch ? 'touch' : 'mouse'}-drag`); await page.locator('.draggable').first().waitFor();
+    await fits('끌기', true); await shot('2-drag');
+    const middle = await page.locator('.draggable').last().boundingBox();
+    await page.mouse.click(middle.x + middle.width - 6, middle.y + middle.height / 2);
+    await page.waitForTimeout(100);
+    assert.equal(await page.locator('.draggable').count(), 3, '누르기만 했는데 끈 것으로 셈');
+    for (let i = 3; i > 0; i--) {
+      const from = await page.locator('.draggable').first().boundingBox();
+      const to = await page.locator('.thing.big').boundingBox();
+      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 5 });
+      await page.mouse.up();
+      await page.waitForFunction(left => document.querySelectorAll('.draggable').length === left, i - 1);
+  }
+  await says('참 잘했어');
+  if (!touch) {
+    await page.goto(`${base}#/practice/mouse-hover`);
+    await page.getByRole('heading', { name: '움직이기' }).waitFor();
+    const field = await page.locator('.field').boundingBox();
+    for (let y = 30; y < field.height; y += 50) {
+      await page.mouse.move(field.x + 5, field.y + y);
+      await page.mouse.move(field.x + field.width - 5, field.y + y, { steps: 25 });
+    }
+    await says('참 잘했어');
+    await page.goto(`${base}#/practice/mouse-tap`);
+    await page.getByRole('heading', { name: '클릭' }).waitFor();
+    for (let i = 0; i < 5; i++) await page.getByRole('button', { name: '사과' }).first().click();
+    await says('참 잘했어');
+    await page.goto(`${base}#/practice/mouse-keys`);
+    await page.getByRole('heading', { name: '화살표 키' }).waitFor();
+    await fits('화살표 키', true); await shot('2-keys');
+    for (const key of ['ArrowUp', 'ArrowUp', 'ArrowRight', 'ArrowRight']) await page.keyboard.press(key);
+    await says('참 잘했어');
+    await page.getByText('새 모자가 생겼어! 리본').waitFor(); await fits('연습에서 새 모자', true);
+  } else {
+    await page.goto(`${base}#/practice/touch-tap`);
+    for (let i = 0; i < 5; i++) await page.getByRole('button', { name: '사과' }).first().tap();
+    await says('참 잘했어');
+  }
+
+  // 순서 1: 성공하고 다음으로
+  await page.goto(`${base}#/play/seq-1`);
+  await page.locator('.commands .card-right .finger').waitFor();
+  /** 손가락이 짚는 단추의 글자나 화살표, 위의 말풍선을 가리면 안 된다. */
+  const clearFinger = async label => assert.deepEqual(await page.evaluate(() => {
+    const finger = document.querySelector('.finger'); const f = finger.getBoundingClientRect();
+    const range = document.createRange(); const parts = [];
+    for (const node of finger.parentElement.childNodes) if (node !== finger && !(node.nodeType === 1 && getComputedStyle(node).display === 'none')) { range.selectNode(node); parts.push([node.textContent || 'svg', range.getBoundingClientRect()]); }
+    parts.push(['말풍선', document.querySelector('.say').getBoundingClientRect()]);
+    return parts.filter(([, r]) => r.width && Math.min(f.right, r.right) - Math.max(f.left, r.left) > 3 && Math.min(f.bottom, r.bottom) - Math.max(f.top, r.top) > 3).map(([what]) => what);
+  }), [], `${label}: 손가락이 가림`);
+  await clearFinger('카드 짚기'); await fits('순서 1', true); await shot('3-seq1');
+  await card('오른쪽'); await page.locator('.go-button .finger').waitFor(); await clearFinger('출발 짚기'); await fits('출발 짚기', true); await shot('3-seq1-go'); await button('출발').dblclick(); await says('별을 먹었어');
+  assert.equal(await page.locator('.trace').count(), 1, '카드 한 장에 몸통 하나');
+  await fits('성공', true); await shot('4-won');
+  await press(page.getByRole('link', { name: '다음' }));
+
+  // 순서 2: 세 번 틀리고 힌트대로 고치기
+  await page.getByRole('heading', { name: '순서 2' }).waitFor();
+  await card('오른쪽'); await card('위');
+  await press(button('출발')); await says('하나씩 살펴보자');
+  await press(button('출발')); await says('반짝이는 카드를 바꿔');
+  await press(button('출발')); await says('반짝이는 화살표'); await fits('힌트', true); await shot('5-hint');
+  if (touch) await card('오른쪽'); else await page.keyboard.press('ArrowRight');
+  await press(button('출발')); await says('별을 먹었어');
+
+  // 새로고침해도 남고, 잠긴 문제는 주소로도 안 열린다
+  await page.goto(`${base}#/`); await page.reload();
+  await page.getByRole('link', { name: '순서 2, 별을 모았어요' }).waitFor();
+  await mapReady('두 문제 뒤'); await shot('1-home-later');
+  await page.goto(`${base}#/play/fix-1`);
+  await page.getByRole('heading', { name: '꼬마 코딩' }).waitFor();
+
+  // 다른 탭에서 모은 별이 사라지지 않는다
+  const other = await context.newPage();
+  await other.goto(`${base}#/`);
+  await other.evaluate(() => { const key = 'kids-coding:progress-v1'; const p = JSON.parse(localStorage.getItem(key)); localStorage.setItem(key, JSON.stringify({ ...p, done: [...p.done, 'seq-3'] })); });
+  await page.getByRole('link', { name: '순서 3, 별을 모았어요' }).waitFor();
+  await other.close(); await page.bringToFront();
+
+  // 어른 화면: 짧게 누르면 안 열리고 3초 누르면 열린다
+  const hold = button('어른 화면 (꾹 누르기)');
+  await press(hold);
+  await hold.scrollIntoViewIfNeeded();
+  const spot = await hold.boundingBox();
+  await page.mouse.move(spot.x + 20, spot.y + 20); await page.mouse.down();
+  await page.waitForTimeout(1500); assert.ok(!page.url().includes('grownup'));
+  await page.getByRole('heading', { name: '어른 화면' }).waitFor(); await page.mouse.up();
+  assert.equal(await page.evaluate(() => scrollY), 0, '어른 화면이 중간부터 보임');
+  await page.getByLabel('모든 문제 열기').check();
+  await fits('어른 화면'); await page.screenshot({ path: `output/${name}-6-grownup.png`, fullPage: true });
+
+  // 고치기 6: 카드가 여섯 장인 가장 빽빽한 화면
+  await page.goto(`${base}#/play/fix-6`); await page.getByRole('heading', { name: '고치기 6' }).waitFor();
+  await fits('고치기 6', true); await shot('7-fix6');
+  await press(button('출발')); await page.locator('.trace').nth(3).waitFor(); await page.waitForTimeout(450); await shot('7-fix6-run'); await says('아직 별에|여기서 쿵');
+  await press(page.getByRole('button', { name: '5번째 아래' })); await press(button('빼기'));
+  await press(button('출발')); await says('별을 먹었어');
+
+  // 사진 캐릭터
+  await page.goto(`${base}#/`);
+  await press(button('캐릭터 바꾸기'));
+  await shot('8-picker');
+  await page.locator('input[type=file]').setInputFiles({ name: 'a.txt', mimeType: 'image/png', buffer: Buffer.from('x') });
+  await page.getByRole('alert').waitFor();
+  await page.evaluate(() => { window.realSet = Storage.prototype.setItem; Storage.prototype.setItem = function (key, value) { if (value.includes('data:image')) throw new Error('자리 없음'); window.realSet.call(this, key, value); }; });
+  await page.locator('input[type=file]').setInputFiles({ name: 'b.png', mimeType: 'image/png', buffer: PNG });
+  await page.getByRole('alert').filter({ hasText: '자리가 모자라서' }).waitFor();
+  assert.equal(await page.locator('dialog img.photo').count(), 0, '저장 못 한 사진이 남음');
+  await page.evaluate(() => { Storage.prototype.setItem = window.realSet; });
+  await page.locator('input[type=file]').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: PNG });
+  await page.locator('dialog img.photo').waitFor();
+  await page.reload(); await page.locator('.avatar .photo-face').waitFor();
+  await fits('홈 마지막'); await page.screenshot({ path: `output/${name}-9-home.png`, fullPage: true });
+
+  }
+
+  async function rules() {
+    await page.addInitScript(touch => { const key = 'kids-coding:progress-v1'; if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ input: touch ? 'touch' : 'mouse', unlockAll: true })); }, touch);
+    // 만약에: 꽃마다 카드를 놓고, 같은 약속이 되풀이해서 쓰인다
+    await page.goto(`${base}#/play/rule-5`);
+    await page.getByRole('heading', { name: '만약에 5' }).waitFor();
+    await fits('만약에', true); await shot('14-rule5');
+    await card('오른쪽'); await card('위'); await card('오른쪽');
+    for (const hint of ['하나씩', '바꿔', '화살표']) { await press(button('출발')); await says(hint); }
+    await fits('만약에 힌트', true); await shot('15-rule5-hint');
+    await card('아래'); await press(button('출발')); await says('별을 먹었어'); await shot('16-rule5-won');
+    await page.goto(`${base}#/play/rule-8`);
+    await page.getByRole('heading', { name: '만약에 8' }).waitFor();
+    for (const dir of ['오른쪽', '위', '오른쪽', '아래']) await card(dir);
+    await fits('만약에 8', true); await press(button('출발')); await says('별을 먹었어'); await shot('17-rule8-won');
+
+    // 깜짝 문제: 화면에 보이는 길을 읽어서 두 번 푼다
+    await page.goto(`${base}#/surprise`);
+    for (const number of [1, 2]) {
+      await page.getByRole('heading', { name: `깜짝 문제 ${number}`, exact: true }).waitFor();
+      await fits('깜짝 문제', true); await shot(`18-surprise${number}`);
+      const way = await wayOut();
+      for (const name of way) await card(name);
+      await press(button('출발')); await says('별을 먹었어');
+      if (number === 1) await press(button('또 다른 길'));
+    }
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('kids-coding:progress-v1')).surprises), 2, '깜짝 문제 수');
+
+    // 모자: 별이 모자라면 잠겨 있고, 모은 만큼만 쓸 수 있다
+    await patchSaved({ done: ['seq-1', 'seq-2', 'seq-3'] });
+    await page.goto(`${base}#/play/seq-4`); await page.reload();
+    await card('오른쪽'); await card('아래'); await card('아래'); await press(button('출발'));
+    await page.getByText('새 모자가 생겼어! 리본').waitFor(); await fits('새 모자', true); await shot('19-new-hat');
+    await page.goto(`${base}#/`); await press(button('캐릭터 바꾸기'));
+    assert.ok(await page.getByRole('button', { name: /^왕관/ }).isDisabled());
+    await press(button('리본')); await fits('모자 고르기'); await shot('20-hats');
+    assert.equal(await button('리본').getAttribute('aria-pressed'), 'true');
+  }
+
+  async function reading() {
+    await page.addInitScript(touch => { const key = 'kids-coding:progress-v1'; if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ input: touch ? 'touch' : 'mouse', unlockAll: true })); }, touch);
+    const cell = (r, c) => press(page.getByRole('button', { name: new RegExp(`^${r}째 줄 ${c}째 칸`) }));
+    // 맞혀 보기: 별 없이는 출발하지 않고, 지나친 별을 옮겨서 맞힌다
+    await page.goto(`${base}#/play/guess-1`);
+    await page.getByRole('heading', { name: '맞혀 보기 1' }).waitFor();
+    assert.equal(await page.locator('.goal').count(), 0, '답이 보임');
+    await press(button('출발')); await says('먼저 별을');
+    await cell(2, 2); await press(button('출발')); await says('별을 지나쳤어');
+    await fits('맞혀 보기 틀림', true); await shot('21-guess-missed');
+    await cell(2, 3); await button('출발').dblclick(); await says('별을 먹었어');
+    await page.getByRole('img', { name: '오늘 1개 풀었어요. 3개를 풀면 도장을 받아요' }).waitFor();
+    await fits('맞혀 보기 맞힘', true); await shot('22-guess-won');
+    await page.goto(`${base}#/play/guess-8`);
+    await page.getByRole('heading', { name: '맞혀 보기 8' }).waitFor();
+    await cell(2, 3); await fits('맞혀 보기 8', true); await shot('23-guess8');
+
+    // 사과 모으기: 사과를 두고 별에 가면 끝나지 않는다
+    await page.goto(`${base}#/play/apple-5`);
+    await page.getByRole('heading', { name: '사과 모으기 5' }).waitFor();
+    await card('오른쪽'); await press(button('출발')); await says('사과가 아직'); await shot('24-apple5-left');
+    for (const dir of ['오른쪽', '오른쪽', '왼쪽', '왼쪽']) await card(dir);
+    await press(button('출발')); await says('별을 먹었어'); await shot('25-apple5-won');
+    await page.goto(`${base}#/play/apple-8`); await page.getByRole('heading', { name: '사과 모으기 8' }).waitFor();
+    await fits('사과 모으기 8', true); await shot('26-apple8');
+
+    // 길 만들기에 사과 놓기. 네 번째는 안 놓인다
+    await page.goto(`${base}#/make`); await page.getByRole('heading', { name: '내 길 만들기' }).waitFor();
+    await page.waitForTimeout(650);
+    await press(button('사과')); await cell(4, 2); await cell(4, 3); await cell(4, 4); await cell(1, 1); await says('3개까지');
+    assert.equal(await page.locator('.board .apple').count(), 3);
+    await cell(4, 3); await cell(4, 4); await fits('사과 만들기', true); await shot('27-make-apple');
+    await press(button('풀어 보기')); await page.getByRole('heading', { name: '내 길', exact: true }).waitFor();
+    for (const dir of ['오른쪽', '오른쪽', '오른쪽', '위', '위', '위']) await card(dir);
+    // 안내가 바뀔 때마다 적어 둔다. 말이 도중에 바뀌면 읽어 주다가 끊긴다.
+    const listen = () => page.evaluate(() => { window.heard = []; new MutationObserver(() => window.heard.push(document.querySelector('.say p').textContent)).observe(document.querySelector('.say p'), { childList: true, characterData: true, subtree: true }); });
+    const heard = () => page.evaluate(() => window.heard);
+    await listen(); await press(button('출발')); await says('오늘의 도장 꾹');
+    assert.deepEqual(await heard(), ['출발!', '별을 먹었어! 오늘의 도장 꾹! 이제 쉬어도 좋아.']);
+    // 별은 맨 오른쪽 칸에서 튄다. 튀는 동안 화면이 옆으로 밀리지 않아야 한다.
+    const widest = await page.evaluate(async () => { let most = 0; for (const end = performance.now() + 900; performance.now() < end;) { most = Math.max(most, document.documentElement.scrollWidth); await new Promise(requestAnimationFrame); } return most; });
+    assert.ok(widest <= width, `별이 튈 때 가로 넘침 ${widest}`);
+    await page.getByRole('img', { name: '오늘의 도장을 받았어요' }).waitFor(); await fits('도장', true); await page.waitForTimeout(500); await shot('28-stamped');
+
+    // 도장을 받은 뒤에는 도장 이야기를 다시 꺼내지 않는다
+    await page.goto(`${base}#/play/seq-1`); await page.getByRole('heading', { name: '순서 1', exact: true }).waitFor();
+    await card('오른쪽'); await listen(); await press(button('출발')); await says('냠냠! 별을 먹었어');
+    assert.deepEqual(await heard(), ['출발!', '냠냠! 별을 먹었어!']);
+
+    // 도장 달력
+    await page.goto(`${base}#/`); await mapReady('도장 뒤 홈'); await shot('29-home');
+    await press(button('도장 달력, 오늘 도장을 받았어요'));
+    await page.getByText('오늘 도장 꾹!').waitFor(); assert.equal(await page.locator('.day svg').count(), 1);
+    await fits('달력'); await shot('30-calendar');
+    await press(button('지난달')); assert.equal(await page.locator('.day svg').count(), 0);
+  }
+
+  async function cards() {
+    await page.addInitScript(touch => { const key = 'kids-coding:progress-v1'; if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ input: touch ? 'touch' : 'mouse', unlockAll: true })); }, touch);
+    const me = () => press(page.getByRole('button', { name: /^내 카드 .*놓기$/ }));
+    // 정해진 내 카드 쓰기
+    await page.goto(`${base}#/play/card-4`); await page.getByRole('heading', { name: '내 카드 4' }).waitFor();
+    await me(); await me(); await me(); await fits('내 카드 쓰기', true); await shot('31-card4');
+    for (const hint of ['하나씩', '바꿔', '화살표']) { await press(button('출발')); await says(hint); }
+    await card('오른쪽'); await press(button('출발')); await page.locator('.trace').nth(2).waitFor(); await page.waitForTimeout(300); await shot('32-card4-run'); await says('별을 먹었어');
+    // 내 카드 속 채우기: 가장 빽빽한 화면
+    await page.goto(`${base}#/play/card-8`); await page.getByRole('heading', { name: '내 카드 8' }).waitFor();
+    await fits('내 카드 만들기 처음', true); await shot('33-card8');
+    await card('아래'); await card('아래'); await card('위');
+    for (const hint of ['하나씩', '바꿔', '화살표']) { await press(button('출발')); await says(hint); }
+    await fits('내 카드 만들기 힌트', true); await shot('34-card8-hint');
+    await card('오른쪽'); await press(button('출발')); await says('별을 먹었어'); await fits('내 카드 만들기 성공', true); await shot('35-card8-won');
+
+    // 돌기: 보는 쪽이 보이고, 도는 카드는 제자리에서 돈다
+    await page.goto(`${base}#/play/turn-8`); await page.getByRole('heading', { name: '돌기 8' }).waitFor();
+    await page.getByRole('img', { name: /지렁이는 위쪽을 봐요/ }).waitFor();
+    for (const name of ['오른쪽 돌기', '앞으로', '왼쪽 돌기', '앞으로', '오른쪽 돌기', '왼쪽 돌기']) await card(name);
+    await fits('돌기 8', true); await shot('52-turn8');
+    for (const hint of ['하나씩', '바꿔', '화살표']) { await press(button('출발')); await says(hint); }
+    await fits('돌기 힌트', true); await shot('53-turn8-hint');
+    if (touch) await card('앞으로'); else await page.keyboard.press('ArrowUp');
+    await press(button('출발')); await says('별을 먹었어'); assert.equal(await page.locator('.trace').count(), 3, '앞으로 카드마다 몸통 하나'); await fits('돌기 성공', true); await shot('54-turn8-won');
+
+    // 홈: 놀이 단추가 늘 보이고, 맨 아래까지 내려도 다른 단추를 가리지 않는다
+    await page.goto(`${base}#/`); await mapReady('놀이 단추 홈'); await shot('36-home');
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    const bar = await page.evaluate(() => ({ plays: document.querySelector('.plays').getBoundingClientRect().top, footer: Math.max(...[...document.querySelectorAll('.map-footer > *')].map(el => el.getBoundingClientRect().bottom)) }));
+    assert.ok(bar.footer <= bar.plays, `놀이 단추가 아래 단추를 가림 ${JSON.stringify(bar)}`); await shot('37-home-bottom');
+    await press(page.getByRole('link', { name: '깜짝 문제' })); await page.getByRole('heading', { name: '깜짝 문제 1' }).waitFor();
+
+    // 어른 화면: 막혔던 문제
+    await page.goto(`${base}#/grownup`);
+    await page.getByText('내 카드 8: 3번 틀리고 풀었어요').waitFor(); await fits('어른 화면'); await page.screenshot({ path: `output/${name}-38-grownup.png`, fullPage: true });
+  }
+
+  async function together() {
+    await page.addInitScript(touch => { const key = 'kids-coding:progress-v1'; if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ input: touch ? 'touch' : 'mouse', unlockAll: true, done: ['draw-1', 'draw-2', 'draw-3', 'draw-5', 'draw-6', 'draw-7', 'draw-8'] })); }, touch);
+    // 그리기: 카드 여섯 장에 횟수까지 붙는 가장 빽빽한 화면
+    const draw = async plan => { for (const [dir, times] of plan) { await card(dir); for (let i = 1; i < times; i++) await press(button('또!')); } };
+    await page.goto(`${base}#/play/draw-8`); await page.getByRole('heading', { name: '그리기 8' }).waitFor();
+    await draw([['위', 2], ['오른쪽', 2], ['아래', 2], ['오른쪽', 2], ['위', 2], ['오른쪽', 2]]);
+    await fits('그리기 8', true); await shot('40-draw8');
+    const hidden = await page.evaluate(() => [...document.querySelectorAll('.program .card')].filter(el => el.querySelector('.card-arrow').getBoundingClientRect().bottom > el.querySelector('.times').getBoundingClientRect().top + 1).length);
+    assert.equal(hidden, 0, '횟수표가 화살표를 가림');
+
+    // 둘이서: 한 장마다 차례가 바뀌고, 깜짝 문제 번호는 그대로다
+    await page.goto(`${base}#/pair`); await page.getByRole('heading', { name: '둘이서' }).waitFor();
+    await page.getByRole('img', { name: '별 차례' }).waitFor(); await says('별 차례');
+    await card('위'); await page.getByRole('img', { name: '사과 차례' }).waitFor(); await says('사과 차례');
+    await fits('둘이서', true); await shot('41-pair');
+    await press(button('빼기')); await page.getByRole('img', { name: '사과 차례' }).waitFor();
+
+    // 둘이서도 네 번 틀리면 전구가 나온다. 깜짝 문제의 별은 멀어서 카드 한 장으로는 못 간다
+    await card('위');
+    for (const hint of ['하나씩', '반짝이는', '반짝이는', '전구']) { 
+      // 카드 한 장은 금방 끝나서 '멈춤'을 놓칠 수 있다. 누르기 전부터 페이지 안에서 달리기 시작했는지 적어 둔다
+      await page.evaluate(() => { window.ran = false; new MutationObserver((_, look) => { if (document.querySelector('.step-button')) { window.ran = true; look.disconnect(); } }).observe(document.body, { childList: true, subtree: true }); });
+      await press(button('출발')); await page.waitForFunction(() => window.ran); await button('출발').waitFor(); await says(hint);
+    }
+    await fits('둘이서 전구', true); await page.waitForTimeout(650); await press(button('푸는 법 보기')); await says('내가 해 볼게'); await says('차례야! 카드를 놓거나');
+
+    // 마지막 하나를 풀면 상장을 받는다
+    await page.goto(`${base}#/award/seq`); await page.getByRole('heading', { name: '꼬마 코딩' }).waitFor();
+    await page.goto(`${base}#/play/draw-4`); await page.getByRole('heading', { name: '그리기 4' }).waitFor();
+    await draw([['오른쪽', 3], ['아래', 3], ['왼쪽', 3], ['위', 2]]); await press(button('출발')); await says('미음을 그렸어');
+    await fits('그리기 성공', true); await shot('42-draw4-won');
+    // 두 번 눌러도 인쇄 창이 뜨거나 지도로 가 버리지 않는다
+    await page.evaluate(() => { window.printed = 0; window.print = () => { window.printed++; }; });
+    await page.getByRole('link', { name: '상장 받기' }).evaluate(link => { link.click(); setTimeout(() => { document.querySelector('.award-desk button:not(.round-button)')?.click(); document.querySelector('.award-desk .next-button')?.click(); }, 150); });
+    await page.waitForTimeout(700); assert.ok(page.url().includes('#/award/draw'), '두 번 누르면 상장을 지나침'); assert.equal(await page.evaluate(() => window.printed), 0, '두 번 누르면 인쇄됨');
+    await press(button('종이로 뽑기')); assert.equal(await page.evaluate(() => window.printed), 1);
+    await page.getByRole('heading', { name: '그리기 박사' }).waitFor();
+    await page.getByLabel('상장에 쓸 이름').fill('김하늘별'); await page.getByText(/^\d{4}년 \d+월 \d+일$/).waitFor();
+    await fits('상장'); await page.screenshot({ path: `output/${name}-43-award.png`, fullPage: true });
+    // 종이로 뽑는 확인은 크롬에서만 할 수 있다.
+    for (const landscape of SAFARI ? [] : [false, true]) {
+      const sheets = (await page.pdf({ format: 'A4', landscape, preferCSSPageSize: true })).toString('latin1').match(/\/Type\s*\/Page\b/g).length;
+      assert.equal(sheets, 1, `상장이 ${sheets}장으로 나옴`);
+    }
+    await page.emulateMedia({ media: 'print' }); await page.screenshot({ path: `output/${name}-44-print.png`, fullPage: true });
+    assert.equal(await page.locator('.award-desk').isVisible(), false, '인쇄에 단추가 나옴'); await page.emulateMedia({ media: 'screen' });
+    await press(page.getByRole('link', { name: '지도로' }));
+    await mapReady('메달 있는 홈'); await page.getByRole('link', { name: '그리기 박사 상장 보기' }).scrollIntoViewIfNeeded(); await shot('45-home');
+    await press(page.getByRole('link', { name: '그리기 박사 상장 보기' }));
+    assert.equal(await page.getByLabel('상장에 쓸 이름').inputValue(), '김하늘별');
+    assert.equal(await page.evaluate(() => scrollY), 0, '상장이 중간부터 보임');
+    // 이미 받았으면 다시 풀어도 권하지 않는다
+    await page.goto(`${base}#/play/draw-1`); await page.getByRole('heading', { name: '그리기 1' }).waitFor();
+    await draw([['오른쪽', 3], ['아래', 3]]); await press(button('출발')); await says('기역을 그렸어');
+    await page.getByRole('link', { name: '다음' }).waitFor();
+  }
+
+  async function daily() {
+    // 순서 다섯 개를 푼 아이. 순서 4는 여러 번 틀렸다
+    await page.addInitScript(touch => { const key = 'kids-coding:progress-v1'; if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ input: touch ? 'touch' : 'mouse', name: '하늘', done: ['seq-1', 'seq-2', 'seq-3', 'seq-4', 'seq-5'], fails: { 'seq-4': 4 } })); }, touch);
+    const at = () => page.evaluate(() => { const s = document.querySelector('.walker').style; return `${s.getPropertyValue('--r')},${s.getPropertyValue('--c')}`; });
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('kids-coding:progress-v1')));
+
+    // 한 칸씩: 누르지 않으면 서 있고, 누르면 한 칸만 간다
+    await page.goto(`${base}#/play/seq-4`); await page.getByRole('heading', { name: '순서 4' }).waitFor();
+    await card('오른쪽'); await card('아래'); await card('위'); await press(button('출발'));
+    await page.locator('.trace').first().waitFor(); await press(button('한 칸씩')); await says('한 칸씩 가 보자');
+    const stood = await at(); await fits('한 칸씩', true); await page.waitForTimeout(1100); await shot('46-step');
+    assert.equal(await at(), stood, '누르지 않았는데 감');
+    // 빠르게 누르다 끝나도 카드가 빠지지 않는다
+    // 끝날 때까지 누르고, 끝나서 '빼기'로 바뀌는 순간 세 번 더 누른다. 시간을 재며 누르면 컴퓨터가 멈칫할 때 보호 시간(0.6초)을 넘긴다
+    await page.evaluate(() => new Promise(resolve => {
+      const next = () => document.querySelector('.desk .flex.gap-2 button');
+      const timer = setInterval(() => { if (next().matches('.step-button')) next().click(); }, 60);
+      new MutationObserver((_, look) => { if (!next().matches('.remove-button')) return; look.disconnect(); clearInterval(timer); for (let i = 0; i < 3; i++) next().click(); resolve(); }).observe(document.querySelector('.desk'), { childList: true, subtree: true });
+    }));
+    await says('하나씩 살펴보자'); assert.equal(await page.locator('.program .card').count(), 3, '한 칸 더를 누르다 카드가 빠짐');
+
+    // 저절로 가다 끝나는 순간 '한 칸씩'을 눌러도 카드가 빠지지 않는다
+    await page.waitForTimeout(650); await press(button('출발'));
+    await page.evaluate(() => new Promise((resolve, reject) => { setTimeout(() => reject(new Error('빼기가 나타나지 않음')), 9000); const look = new MutationObserver(() => { const remove = document.querySelector('.desk .remove-button'); if (remove) { look.disconnect(); remove.click(); resolve(); } }); look.observe(document.querySelector('.desk'), { childList: true, subtree: true }); }));
+    await says('반짝이는 카드를 바꿔'); assert.equal(await page.locator('.program .card').count(), 3, '끝나는 순간 카드가 빠짐');
+
+    // 보여 줘: 네 번째로 틀리면 전구가 나오고, 두 번 눌러도 끝까지 보여 준 뒤 카드를 비운다. 별은 늘지 않는다
+    await page.waitForTimeout(650);
+    await press(button('출발')); await says('화살표');
+    // 전구가 나오는 순간 페이지 안에서 바로 누른다. 밖에서 누르면 컴퓨터가 바쁠 때 보호 시간(0.6초)을 넘긴다
+    await page.evaluate(() => { new MutationObserver((_, look) => { const bulb = document.querySelector('.bulb'); if (bulb) { look.disconnect(); bulb.click(); window.bulbPressed = true; } }).observe(document.body, { childList: true, subtree: true }); });
+    await press(button('출발')); await says('전구'); await page.waitForTimeout(300);
+    assert.ok(await page.evaluate(() => window.bulbPressed) && await button('푸는 법 보기').isVisible(), '막 나온 전구가 눌림');
+    await fits('전구', true); await shot('57-bulb'); await page.waitForTimeout(650);
+    // 빨리 돌리는 화면에서는 시범이 금방 끝나서, 누르기 전부터 페이지 안에서 적어 둔다
+    await page.evaluate(() => {
+      const seen = window.demoSeen = { words: false, steps: 0 };
+      new MutationObserver(() => { seen.words ||= document.querySelector('.say').textContent.includes('내가 해 볼게'); if (seen.words) seen.steps = Math.max(seen.steps, document.querySelectorAll('.trace').length); }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
+    await button('푸는 법 보기').dblclick();
+    if (REAL_SPEED.includes(name)) { await page.locator('.trace').nth(1).waitFor(); await shot('58-show'); }
+    await says('이제 네 차례야'); assert.deepEqual(await page.evaluate(() => window.demoSeen), { words: true, steps: 3 }, '시범이 끝까지 나오지 않음'); assert.equal(await page.locator('.program .card').count(), 0, '답이 남음'); await fits('네 차례', true);
+    assert.equal((await saved()).solved ?? 0, 0, '보기만 했는데 푼 것으로 셈');
+
+    // 지렁이가 어느 문제에 서 있어도 제목이나 옆의 돌과 겹치지 않는다
+    await page.goto(`${base}#/`); await page.locator('.map .here').waitFor();
+    const bad = [];
+    const ids = await page.evaluate(() => [...document.querySelectorAll('.map .stone')].length);
+    for (let n = 1; n < LEVEL_IDS.length; n++) {
+      await page.evaluate(done => { const key = 'kids-coding:progress-v1'; dispatchEvent(new StorageEvent('storage', { key, newValue: JSON.stringify({ ...JSON.parse(localStorage.getItem(key)), done }) })); return new Promise(requestAnimationFrame); }, LEVEL_IDS.slice(0, n));
+      const hits = await overlaps(); if (hits.length) bad.push(`${LEVEL_IDS[n]} ${hits}`);
+    }
+    assert.ok(ids >= LEVEL_IDS.length); assert.deepEqual(bad, [], '지렁이가 선 자리에서 겹침'); await page.reload();
+
+    // 오늘의 놀이: 홈 아래에서 들어가 세 개를 차례로 푼다
+    await page.goto(`${base}#/`); await mapReady('오늘의 놀이 전 홈');
+    await press(page.getByRole('link', { name: '오늘 놀이' })); await says('세 가지');
+    await fits('오늘의 놀이', true); await shot('48-today');
+    // 다른 탭에서 어제 기록으로 바뀌어도 빈 화면이 되지 않는다
+    await page.evaluate(() => { const key = 'kids-coding:progress-v1'; const p = JSON.parse(localStorage.getItem(key)); dispatchEvent(new StorageEvent('storage', { key, newValue: JSON.stringify({ ...p, plan: { ...p.plan, day: '2026-01-01' } }) })); });
+    await says('세 가지'); await page.waitForTimeout(650);
+    const plan = (await saved()).plan.items; assert.equal(plan.length, 3); assert.equal(plan[1], 'seq-6');
+    for (const i of plan.keys()) {
+      await press(page.getByRole('link', { name: i ? '다음' : '시작!' })); await page.locator('.board').waitFor();
+      for (const name of await wayOut()) await card(name);
+      await press(button('출발')); await says('별을 먹었어');
+      // 두 번 눌러도 오늘의 놀이 화면을 지나치지 않는다
+      await page.getByRole('link', { name: '다음' }).evaluate(link => { link.click(); setTimeout(() => document.querySelector('.daily ~ .desk .next-button')?.click(), 150); });
+      await page.waitForTimeout(700); await says(i < 2 ? `이제 ${2 - i}개 남았어` : '오늘의 놀이 끝');
+      if (i === 0) { await fits('하나 푼 뒤', true); await shot('49-today-one'); }
+    }
+    await fits('오늘의 놀이 끝', true); await shot('50-today-done');
+    assert.equal((await saved()).stamps.length, 1, '세 개를 풀었는데 도장이 없음');
+    await page.goBack(); await page.locator('.map .here').waitFor(); // 뒤로 가기 한 번에 홈
+
+    // 첫 도장으로 민트색이 열리고, 고르면 화면 전체가 바뀐다
+    await press(button('캐릭터 바꾸기')); assert.ok(await page.getByRole('button', { name: /^하늘, 도장/ }).isDisabled());
+    await press(button('민트')); await fits('몸 색 고르기'); await shot('47-colors'); await press(button('좋아!'));
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.road-body')).stroke), 'rgb(143, 227, 181)');
+
+    // 기록 옮기기: 저장한 파일로 되살리고, 다른 파일은 거절한다
+    await page.goto(`${base}#/grownup`); await page.getByRole('heading', { name: '기록' }).waitFor();
+    const waiting = page.waitForEvent('download'); await press(button('파일로 저장'));
+    const file = `output/${name}-backup.json`; await (await waiting).saveAs(file);
+    const before = await saved();
+    await press(button('기록 지우기')); await press(button('모두 지우기')); assert.equal((await saved()).done.length, 0);
+    await patchSaved({ input: touch ? 'mouse' : 'touch' }); await page.reload();
+    const chooser = page.locator('input[type=file]');
+    await chooser.setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"done":["seq-1"]}') }); await page.getByText('기록 파일이 아닙니다').waitFor();
+    await chooser.setInputFiles(file); await page.getByText('별 6개, 도장 1개가 든 기록입니다').waitFor();
+    assert.equal((await saved()).done.length, 0, '묻기 전에 바뀜'); await fits('기록 불러오기'); await page.screenshot({ path: `output/${name}-51-backup.png`, fullPage: true });
+    await press(button('바꾸기')); await page.getByText('기록을 불러왔습니다').waitFor();
+    assert.deepEqual(await saved(), { ...before, input: touch ? 'mouse' : 'touch' }, '되살린 기록이 다르거나 기기 설정이 바뀜');
+
+    // 모자와 몸 색이 한 문제에서 같이 열리면 둘 다 알린다. 하양은 흰 바탕에서도 보인다
+    await patchSaved({ color: 'snow', solved: 2, stamps: ['2026-01-01', '2026-01-02'], done: Array.from({ length: 9 }, (_, i) => `seq-${i + 1}`) });
+    await page.goto(`${base}#/play/seq-10`); await page.reload();
+    for (const name of ['오른쪽', '아래', '아래', '오른쪽', '오른쪽', '위']) await card(name);
+    await shot('55-snow'); await press(button('출발')); await page.getByText('새 모자랑 새 색이 생겼어!').waitFor(); await fits('모자와 색', true); await shot('56-both');
+  }
+
+  async function graduate() {
+    // 하나만 남은 아이: 마지막 단계의 상장 다음에 졸업장을 받는다
+    await page.addInitScript(([touch, done]) => { const key = 'kids-coding:progress-v1'; if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ input: touch ? 'touch' : 'mouse', name: '하늘', done })); }, [touch, LEVEL_IDS.filter(id => id !== 'turn-1')]);
+    await page.goto(`${base}#/award/all`); await page.getByRole('heading', { name: '꼬마 코딩' }).waitFor();
+    await page.goto(`${base}#/play/turn-1`); await card('앞으로'); await card('앞으로'); await press(button('출발')); await says('별을 먹었어');
+    await press(page.getByRole('link', { name: '상장 받기' })); await page.getByRole('heading', { name: '돌기 박사' }).waitFor(); await page.waitForTimeout(650); await fits('마지막 상장');
+    await press(page.getByRole('link', { name: '졸업장 받기' })); await page.getByRole('heading', { name: '꼬마 코딩 박사' }).waitFor(); await says('끝까지 해냈어');
+    await page.waitForTimeout(650); await fits('졸업장'); await page.screenshot({ path: `output/${name}-60-graduate.png`, fullPage: true });
+    if (!SAFARI) assert.equal((await page.pdf({ format: 'A4', preferCSSPageSize: true })).toString('latin1').match(/\/Type\s*\/Page\b/g).length, 1);
+    await press(page.getByRole('link', { name: '지도로' })); await mapReady('졸업한 홈'); await fits('졸업한 홈'); await shot('61-home');
+    // 지렁이가 안 보일 만큼 내려가면 돌아가는 단추가 나오고, 아래 놀이 단추를 가리지 않는다
+    const find = button('지렁이에게 가기'); assert.equal(await find.count(), 0, '지렁이가 보이는데 단추가 나옴');
+    await page.evaluate(() => scrollTo(0, 99_999)); await page.locator('.find-up').waitFor(); await fits('지렁이 찾기'); await page.waitForTimeout(200); await shot('65-find');
+    assert.deepEqual(await covered(), [], '다른 단추를 가림');
+    await press(find); await find.waitFor({ state: 'detached' });
+    await page.waitForFunction(() => { const b = document.querySelector('.here').parentElement.getBoundingClientRect(); return b.top > 60 && b.bottom < innerHeight; }); await mapReady('지렁이를 찾은 홈');
+    // 위에 떠 있는 줄 뒤에 숨어도 안 보이는 것으로 친다
+    if (height > 480) { await page.waitForTimeout(500); await page.evaluate(() => scrollBy(0, document.querySelector('.here').parentElement.getBoundingClientRect().bottom - document.querySelector('.map-header').getBoundingClientRect().bottom + 4)); await find.waitFor(); }
+    await page.getByRole('link', { name: '졸업장', exact: true }).click(); await page.getByRole('heading', { name: '꼬마 코딩 박사' }).waitFor();
+  }
+
+  async function rest() {
+    // 시계만 앞으로 돌린다. 1분마다 한 번씩 누른 아이로 만든다
+    await page.addInitScript(touch => {
+      const now = Date.now; window.skip = 0; Date.now = () => now() + window.skip;
+      window.playFor = minutes => { for (let i = 0; i <= minutes; i++) { window.dispatchEvent(new PointerEvent('pointerdown')); if (i < minutes) window.skip += 60_000; } };
+      // 보내기 창과 복사는 브라우저마다 달라서 흉내만 낸다
+      window.sent = []; Object.defineProperty(navigator, 'share', { configurable: true, value: async ({ text }) => { if (window.shareError) throw new DOMException('', window.shareError); window.sent.push(text); } });
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async text => { if (window.noCopy) throw new Error('막힘'); window.sent.push(`복사 ${text}`); } } });
+      const key = 'kids-coding:progress-v1'; if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ input: touch ? 'touch' : 'mouse', name: '하늘', done: ['seq-1', 'seq-2', 'seq-3', 'seq-4', 'seq-5'], fails: { 'seq-4': 4 } }));
+    }, touch);
+    const playFor = minutes => page.evaluate(minutes => window.playFor(minutes), minutes);
+    const skip = ms => page.evaluate(ms => { window.skip += ms; }, ms);
+    const title = text => page.getByRole('heading', { name: text, exact: true });
+    const endRest = async () => { await skip(20_000); await says('별이 다 떴어'); await press(button('다 쉬었어')); };
+
+    // 아직이면 나오지 않고, 때가 돼도 푸는 도중에는 끊지 않는다
+    await page.goto(`${base}#/play/seq-1`); await title('순서 1').waitFor(); await playFor(13);
+    await card('오른쪽'); await press(button('출발')); await says('별을 먹었어'); await press(page.getByRole('link', { name: '다음' })); await title('순서 2').waitFor();
+    await playFor(2); await title('순서 2').waitFor();
+    // 어른 화면은 막지 않는다
+    await page.goto(`${base}#/grownup`); await title('어른 화면').waitFor();
+    // 논 시간과 푼 수가 적히고, 소식은 누를 때만 보이는 글 그대로 나간다
+    assert.match(await page.locator('.week li').last().innerText(), /1[4-6]분, 1개/); assert.equal(await page.locator('.week li').count(), 7);
+    const news = await page.getByLabel('보낼 소식').inputValue(); assert.match(news, /^하늘의 꼬마 코딩 소식[^]*최근 7일: 1일 동안 약 1[4-6]분 놀고 1번[^]*순서 4\(4번, 풀었어요\)/);
+    assert.equal(await page.getByLabel('보낼 소식').evaluate(el => el.scrollHeight <= el.clientHeight + 1), true, '소식 글이 잘림');
+    await fits('소식'); await page.locator('.week').scrollIntoViewIfNeeded(); await page.screenshot({ path: `output/${name}-64-news.png`, fullPage: true });
+    assert.deepEqual(await page.evaluate(() => window.sent), []);
+    await press(button('보내기')); await page.waitForFunction(() => window.sent.length === 1); await press(button('글 복사')); await page.getByText('복사했습니다').waitFor();
+    assert.deepEqual(await page.evaluate(() => window.sent), [news, `복사 ${news}`]);
+    await page.evaluate(() => { window.noCopy = true; }); for (const error of ['AbortError', 'InvalidStateError']) { await page.evaluate(error => { window.shareError = error; }, error); await press(button('보내기')); await page.waitForTimeout(100); } assert.equal(await page.getByText('골라 두었습니다').count(), 0, '보내기 창을 닫았는데 실패로 알림');
+    await press(button('글 복사')); await page.getByText('골라 두었습니다').waitFor(); assert.equal(await page.getByLabel('보낼 소식').evaluate(el => el.value.slice(el.selectionStart, el.selectionEnd)), news);
+    await page.goto(`${base}#/play/seq-3`); await title('쉬는 시간').waitFor(); await says('창밖 먼 곳');
+    assert.ok(await button('쉬는 중').isDisabled(), '쉬기도 전에 끝남'); await fits('쉬는 중', true);
+    await skip(9000); await page.getByRole('img', { name: /별 10개 중 [4-6]개/ }).waitFor(); await page.waitForTimeout(700); await shot('62-rest');
+    await skip(12_000); await says('별이 다 떴어'); await fits('다 쉼', true); await page.waitForTimeout(700); await shot('63-rested');
+    await press(button('다 쉬었어')); await title('순서 3').waitFor();
+    await page.goto(`${base}#/`); await mapReady('쉰 뒤의 홈');
+    // 지렁이가 아래에 있으면 단추도 아래쪽에 나온다
+    await page.evaluate(() => scrollTo(0, 0)); await page.locator('.find-down').waitFor(); assert.deepEqual(await covered(), [], '아래 단추를 가림'); await shot('66-find-down');
+    await press(button('지렁이에게 가기')); await page.locator('.find-worm').waitFor({ state: 'detached' });
+
+    // 둘이서는 주소가 바뀌지 않아도 문제 사이에 쉬고, 몇 번째인지 이어진다
+    // 화면에 번호가 없어서, 번호마다 다른 배경(1번 연못, 2번 나무)으로 안다
+    await page.goto(`${base}#/pair`); await page.locator('.world-pond .board').waitFor(); await playFor(15);
+    for (const name of await wayOut()) await card(name);
+    await press(button('출발')); await says('둘이서 해냈어'); await press(button('또 다른 길'));
+    await title('쉬는 시간').waitFor(); await endRest(); await page.locator('.world-tree .board').waitFor();
+
+    // 쉬는 중에 화면을 옮겨도 뜬 별은 그대로고, 기기 시계가 뒤로 가도 갇히지 않는다. 상장은 막지 않는다
+    const stars = count => page.getByRole('img', { name: new RegExp(`별 10개 중 [${count}]개`) }).waitFor();
+    await playFor(15); for (const name of await wayOut()) await card(name);
+    await press(button('출발')); await says('오늘의 도장 꾹'); await press(button('또 다른 길')); await title('쉬는 시간').waitFor(); // 오늘 세 번째로 푼 문제
+    await skip(13_000); await stars('6-9'); await page.goto(`${base}#/`); await stars('6-9');
+    await skip(-600_000); await stars('0-1'); await skip(9000); await stars('4-7');
+    await page.goto(`${base}#/grownup`); await title('어른 화면').waitFor(); await page.goto(`${base}#/`); await title('쉬는 시간').waitFor();
+    // 쉬는 중에 어른이 끄면 바로 끝난다
+    await page.goto(`${base}#/grownup`); await page.getByLabel('쉬는 시간 알리기').selectOption('0'); await page.goto(`${base}#/`); await mapReady('쉬는 시간을 끈 홈');
+    await page.goto(`${base}#/grownup`); await page.getByLabel('쉬는 시간 알리기').selectOption('15');
+    // 오래 비운 뒤에는, 누르지 않고 화면만 바뀌어도 나오지 않는다
+    await page.goto(`${base}#/play/seq-1`); await title('순서 1').waitFor(); await playFor(16); await page.goto(`${base}#/grownup`); await title('어른 화면').waitFor();
+    await skip(6 * 60_000); await page.goto(`${base}#/play/seq-2`); await title('순서 2').waitFor();
+
+    // 어른 화면을 보는 동안은 논 시간에 넣지 않는다
+    const logged = () => page.evaluate(() => JSON.parse(localStorage.getItem('kids-coding:progress-v1')).log.reduce((sum, { ms }) => sum + ms, 0));
+    await page.goto(`${base}#/play/seq-1`); await title('순서 1').waitFor(); await playFor(0); await page.goto(`${base}#/grownup`); await title('어른 화면').waitFor();
+    const played = await logged(); await skip(50_000); await page.goto(`${base}#/play/seq-1`); await title('순서 1').waitFor(); await playFor(0); await page.goto(`${base}#/play/seq-2`); await title('순서 2').waitFor();
+    assert.ok(await logged() - played < 10_000, `어른 화면을 본 시간이 들어감 ${await logged() - played}`);
+
+    // 끄면 나오지 않고, 오래 비우면 처음부터 센다
+    await page.goto(`${base}#/grownup`); await page.getByLabel('쉬는 시간 알리기').selectOption('10'); await fits('어른 화면 설정');
+    await page.goto(`${base}#/play/seq-1`); await title('순서 1').waitFor(); await playFor(9); await skip(6 * 60_000); await playFor(3);
+    await page.goto(`${base}#/play/seq-2`); await title('순서 2').waitFor();
+    await page.goto(`${base}#/grownup`); await page.getByLabel('쉬는 시간 알리기').selectOption('0');
+    await page.goto(`${base}#/play/seq-1`); await title('순서 1').waitFor(); await playFor(40);
+    await page.goto(`${base}#/play/seq-2`); await title('순서 2').waitFor();
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('kids-coding:progress-v1')).restAfter), 0);
+  }
+
+  async function offline() {
+    await page.goto(base);
+    await page.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 20000 });
+    const icons = await page.evaluate(async () => { const at = document.querySelector('link[rel=manifest]').href; const { icons } = await (await fetch(at)).json(); return Promise.all(icons.map(async icon => (await (await fetch(new URL(icon.src, at))).blob()).type)); });
+    assert.deepEqual(new Set(icons), new Set(['image/png']), '설치 아이콘');
+    const kept = await page.evaluate(async () => { const [name] = await caches.keys(); return (await (await caches.open(name)).keys()).map(request => new URL(request.url).pathname); });
+    for (const path of ['/', '/icon-192.png', '/icon-512.png', '/manifest.webmanifest']) assert.ok(kept.includes(path), `저장 안 됨 ${path}`);
+    await page.goto(`${base}old`); assert.ok(page.url().includes('?moved'), `옮긴 주소로 넘어가지 못함 ${page.url()}`);
+    await page.goto(base);
+    await context.setOffline(true);
+    // 글꼴 조각은 글자마다 다르므로, 처음 여는 화면의 글자까지 저장돼 있어야 한다
+    const missing = []; page.on('requestfailed', request => { const why = request.failure()?.errorText; if (!['net::ERR_ABORTED', 'Load request cancelled'].includes(why)) missing.push(`${request.url()} ${why}`); }); // 이 둘은 새로고침이 앞 화면의 요청을 취소한 것(크롬, WebKit)
+    await page.reload();
+    await press(page.getByRole('button', { name: touch ? '손가락' : '마우스', exact: true }));
+    await page.goto(`${base}#/play/seq-1`); await card('오른쪽'); await press(button('출발')); await says('별을 먹었어');
+    await page.evaluate(() => document.fonts.ready); await shot('39-offline');
+    assert.deepEqual(missing, [], '저장 안 된 파일');
+    const fonts = await page.evaluate(() => [...document.fonts].reduce((sum, { status }) => ({ ...sum, [status]: (sum[status] ?? 0) + 1 }), {}));
+    assert.ok(fonts.loaded > 0 && !fonts.error, `오프라인 글꼴 ${JSON.stringify(fonts)}`);
+    assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length), 1);
+  }
+
+  async function advanced() {
+    await page.addInitScript(touch => { const key = 'kids-coding:progress-v1'; if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ input: touch ? 'touch' : 'mouse', unlockAll: true })); }, touch);
+    // 반복: 카드 한 장씩, 그리고 묶음 전체
+    await page.goto(`${base}#/play/loop-3`);
+    await page.getByRole('heading', { name: '반복 3' }).waitFor();
+    const again = async times => { for (let i = 1; i < times; i++) await press(button('또!')); };
+    await card('오른쪽'); await again(2); await card('아래'); await again(2); await card('왼쪽'); await again(3);
+    for (const hint of ['하나씩', '몇 번 가야', '또!를 눌러서']) { await press(button('출발')); await says(hint); }
+    await fits('반복 힌트', true); await shot('11-loop3-hint');
+    await press(button('또!')); await press(button('출발')); await says('별을 먹었어');
+    await page.goto(`${base}#/play/loop-8`);
+    await page.getByRole('heading', { name: '반복 8' }).waitFor();
+    await card('오른쪽'); await card('아래'); await card('아래'); await press(button('또!'));
+    await press(button('출발')); await page.locator('.trace').nth(3).waitFor(); await page.waitForTimeout(300);
+    await fits('묶음 반복', true); await shot('12-loop8-run'); await says('별을 먹었어');
+    await fits('마지막 문제 성공', true);
+
+    // 창이 아주 낮으면 스크롤해서라도 출발 단추에 닿는다
+    if (name === 'phone-bars-wide') {
+      await page.setViewportSize({ width, height: 200 });
+      await page.goto(`${base}#/play/fix-6`); await page.getByRole('heading', { name: '고치기 6' }).waitFor();
+      await button('출발').scrollIntoViewIfNeeded();
+      const low = await button('출발').boundingBox();
+      assert.ok(low.y + low.height <= 200, `낮은 창에서 출발 단추가 잘림 ${JSON.stringify(low)}`);
+      await page.setViewportSize({ width, height });
+    }
+
+    // 내 길 만들기: 막힌 길은 못 내고, 고쳐서 풀면 저장된다
+    await page.goto(`${base}#/make`);
+    await page.getByRole('heading', { name: '내 길 만들기' }).waitFor();
+    const cell = (r, c) => press(page.getByRole('button', { name: new RegExp(`^${r}째 줄 ${c}째 칸`) }));
+    await page.waitForTimeout(650); // 열리자마자 누르는 것은 두 번 누름으로 보고 무시한다
+    await cell(3, 1); await cell(4, 2); await press(button('풀어 보기')); await says('길이 막혔어');
+    await cell(1, 1); assert.equal(await page.getByRole('status').filter({ hasText: '막혔어' }).count(), 0, '고쳤는데 막혔다는 말이 남음'); await cell(1, 1);
+    await cell(4, 2); await press(button('별')); await cell(4, 4); await fits('만들기', true);
+    await press(button('풀어 보기'));
+    await page.getByRole('heading', { name: '내 길' }).waitFor();
+    await page.goBack(); await page.getByRole('button', { name: '4째 줄 4째 칸, 별' }).waitFor(); await page.goForward();
+    for (let i = 0; i < 3; i++) await card('오른쪽');
+    await press(button('출발')); await says('별을 먹었어');
+    await page.waitForTimeout(700);
+    await page.getByRole('link', { name: '또 만들기' }).evaluate(link => { link.click(); setTimeout(() => document.querySelector('.go-button')?.click(), 150); });
+    await page.waitForTimeout(400); assert.ok(page.url().endsWith('#/make'), '두 번 누르면 만들기를 지나침');
+    await page.getByRole('link', { name: '내가 만든 길 1' }).waitFor();
+    await fits('만든 뒤', true); await shot('13-make');
+    await press(button('풀숲')); await cell(3, 3); await press(page.getByRole('link', { name: '내가 만든 길 1' }));
+    await page.getByRole('link', { name: '길 고치기' }).waitFor(); await page.goBack();
+    await page.getByRole('button', { name: '3째 줄 3째 칸, 풀숲' }).waitFor();
+    // 만들기가 잠긴 기기에서 받은 길을 열면 만들기로 보내지 않는다
+    await page.goto(`${base}#/play/my-stoooooooooooooo`);
+    await page.getByRole('link', { name: '길 고치기' }).waitFor();
+    await patchSaved({ unlockAll: false });
+    await page.reload(); await card('오른쪽');
+    assert.equal(await page.getByRole('link', { name: '길 고치기' }).count(), 0);
+    await press(button('출발')); await page.getByRole('link', { name: '처음으로', exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('kids-coding:progress-v1')).maps.length), 2, '만든 길과 받은 길 저장');
+
+    // 노치가 있는 휴대폰을 눕혔을 때: 놀이 자리와 조작판이 가려지지 않는다
+    if (name === 'phone-wide') {
+      const cdp = await context.newCDPSession(page);
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: 47, right: 47, bottom: 21 } });
+      await patchSaved({ unlockAll: true });
+      await page.reload();
+      for (const [path, area] of [['practice/touch-tap', '.field'], ['play/fix-6', '.board']]) {
+        await page.goto(`${base}#/${path}`);
+        await page.locator(area).waitFor();
+        const box = await page.evaluate(sel => ({ left: document.querySelector(sel).getBoundingClientRect().left, right: document.querySelector('.desk').getBoundingClientRect().right, bottom: document.querySelector('.desk').getBoundingClientRect().bottom }), area);
+        assert.ok(box.left >= 47 && box.right <= width - 47 && box.bottom <= height - 21, `노치에 가림 ${path} ${JSON.stringify(box)}`);
+      }
+      await shot('10-notch');
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: {} });
+  }
+
+  }
+}
+
+let failed = false;
+await Promise.all(Array.from({ length: EACH }, async () => {
+  for (let job = mine.shift(); job; job = mine.shift()) {
+    const from = performance.now();
+    const [result] = await Promise.allSettled([check(job.view, job.part)]);
+    if (result.status === 'rejected') failed = true;
+    console.log(job.view.name, PARTS[job.part], result.status === 'fulfilled' ? `통과 ${Math.round((performance.now() - from) / 1000)}초` : `실패\n${result.reason.stack}`);
+  }
+}));
+await browser.close();
+await server.close();
+process.exit(failed ? 1 : 0);

@@ -1,0 +1,553 @@
+@import 'tailwindcss';
+
+/* 색종이를 오려 붙여 만든 세상. 땅속(친해지기) → 풀밭(순서) → 연못(맞혀 보기) → 노을 진 나무(사과 모으기) → 밤하늘(고치기) → 달(반복) → 공책(그리기) → 꽃별(만약에) → 별의 성(내 카드) → 눈나라(돌기)로 올라간다. */
+:root {
+  --ink: #2b1b3d;
+  --paper: #fff;
+  --worm: #ff9db3;
+  --worm-edge: #e8708b;
+  --worm-shade: #f2768f;
+  --worm-cheek: #ff6f8d;
+  --star: #ffd23f;
+  --go: #45c463;
+  --go-edge: #23853c;
+  --stop: #d5333c;
+  --tap: 64px;
+  color-scheme: light;
+  font-family: 'Poor Story', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+  font-weight: 400;
+  /* 아이가 또박또박 쓴 글씨 같은 글꼴. 가늘어서 획을 조금 굵힌다. */
+  -webkit-text-stroke: .035em;
+  font-synthesis: none;
+  color: var(--ink);
+}
+/* 고른 몸 색. html에 붙이면 화면 전체가, 단추에 붙이면 그 단추만 바뀐다. 흰 바탕에 묻히는 색만 테두리(--worm-line)를 두른다. */
+[data-worm] { --worm-line: transparent; }
+[data-worm='pink'] { --worm: #ff9db3; --worm-edge: #e8708b; --worm-shade: #f2768f; --worm-cheek: #ff6f8d; }
+[data-worm='mint'] { --worm: #8fe3b5; --worm-edge: #4fb583; --worm-shade: #62c793; --worm-cheek: #ff9db3; }
+[data-worm='sky'] { --worm: #9bd4ff; --worm-edge: #5a9fd6; --worm-shade: #6fb4ea; --worm-cheek: #ff9db3; }
+[data-worm='lemon'] { --worm: #ffe27a; --worm-edge: #d9a93a; --worm-shade: #efc24f; --worm-cheek: #ff9d7a; }
+[data-worm='lilac'] { --worm: #d2b5ff; --worm-edge: #9a76d6; --worm-shade: #b391ef; --worm-cheek: #ff8fb8; }
+[data-worm='snow'] { --worm: #fff; --worm-edge: #b9acd0; --worm-shade: #d9cfe8; --worm-cheek: #ffb3c4; --worm-line: #a99bc4; }
+@media (max-height: 480px) { :root { --tap: 50px; } }
+@media (max-height: 320px) { :root { --tap: 44px; } }
+
+body { min-height: 100dvh; background: #2f3a8f; word-break: keep-all; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button, a, .thing, .hold { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+button, a, input { cursor: pointer; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 4px solid var(--on, var(--ink)); outline-offset: 3px; }
+.title { font-size: 28px; line-height: 1.15; -webkit-text-stroke: .05em; }
+/* 배경 무늬가 글자 뒤로 지나가지 않게 바탕색을 깐다. */
+.world .title, .sign .title, .logo, .gate, .choose .title { background: var(--ground); box-shadow: 0 0 7px 7px var(--ground); border-radius: 6px; }
+/* 통통한 글꼴은 로고와 숫자에만 쓴다. 한글 문장에 쓰면 처음 읽는 아이가 헷갈린다. */
+.logo, .star-count, .stone, .slot, .hole-mark, .times, .loop-count { font-family: 'Bagel Fat One', 'Malgun Gothic', sans-serif; -webkit-text-stroke: 0; }
+.logo { font-size: 36px; line-height: 1.15; }
+
+/* ---------- 세상 ---------- */
+.world-soil { --ground: #7a4b3a; --hole: #55302a; --tile: #f3c795; --tile-edge: #c88f58; --on: #fff;
+  --decor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='180' fill='%238d5a46'%3E%3Cellipse cx='34' cy='40' rx='13' ry='9'/%3E%3Cellipse cx='56' cy='50' rx='6' ry='5'/%3E%3Cellipse cx='176' cy='128' rx='15' ry='10'/%3E%3Cellipse cx='92' cy='148' rx='8' ry='6'/%3E%3Cpath d='M128 40q12-12 22 0t22-2' fill='none' stroke='%238d5a46' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.world-garden { --ground: #5fbf62; --hole: #43994f; --tile: #ffeab0; --tile-edge: #dcb75c; --on: var(--ink);
+  --decor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='180' fill='none' stroke='%2350ab56' stroke-width='6' stroke-linecap='round'%3E%3Cpath d='M30 50q-2-12-10-16M34 50V28M38 50q2-12 10-16M150 140q-2-12-10-16M154 140v-22M158 140q2-12 10-16'/%3E%3Cg stroke='none' fill='%2378d07a'%3E%3Ccircle cx='124' cy='44' r='6'/%3E%3Ccircle cx='134' cy='54' r='6'/%3E%3Ccircle cx='114' cy='54' r='6'/%3E%3Ccircle cx='124' cy='62' r='6'/%3E%3C/g%3E%3C/svg%3E"); }
+.world-pond { --ground: #4fb4dc; --hole: #2f8ab3; --tile: #c4ec9a; --tile-edge: #7fb556; --on: var(--ink);
+  --decor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='180' fill='none' stroke='%237cccec' stroke-width='6' stroke-linecap='round'%3E%3Cpath d='M20 40q10-10 20 0t20 0M130 126q10-10 20 0t20 0M118 34q8-8 16 0M40 132q8-8 16 0t16 0'/%3E%3C/svg%3E"); }
+.world-tree { --ground: #f0a04b; --hole: #c4742a; --tile: #fff1d0; --tile-edge: #d29a55; --on: var(--ink);
+  --decor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='180' fill='%23f7b566'%3E%3Cpath id='a' d='M30 56Q18 30 44 22q12 24-14 34z'/%3E%3Cuse href='%23a' x='118' y='76'/%3E%3Cpath d='M150 44q-26-2-30-24 26-4 30 24zM70 150q-22 4-32-14 22-10 32 14z'/%3E%3C/svg%3E"); }
+.world-sky { --ground: #2f3a8f; --hole: #232b70; --tile: #d9dcff; --tile-edge: #9aa1e0; --on: #fff;
+  --decor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='180' fill='%235561bd'%3E%3Cpath d='M40 24q3 13 16 16-13 3-16 16-3-13-16-16 13-3 16-16zM168 104q2 10 12 12-10 2-12 12-2-10-12-12 10-2 12-12z'/%3E%3Ccircle cx='120' cy='34' r='4'/%3E%3Ccircle cx='86' cy='110' r='5'/%3E%3Ccircle cx='196' cy='46' r='3'/%3E%3Ccircle cx='30' cy='146' r='3'/%3E%3C/svg%3E"); }
+.world-moon { --ground: #7657c2; --hole: #56399c; --tile: #fff0bd; --tile-edge: #d9b963; --on: #fff;
+  --decor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='180' fill='none' stroke='%238a6cd4' stroke-width='6'%3E%3Cellipse cx='44' cy='42' rx='20' ry='12'/%3E%3Cellipse cx='166' cy='130' rx='26' ry='15'/%3E%3Cellipse cx='136' cy='38' rx='9' ry='6'/%3E%3Cellipse cx='62' cy='136' rx='11' ry='7'/%3E%3C/svg%3E"); }
+.world-note { --ground: #f8edd2; --hole: #d9c596; --tile: #fff; --tile-edge: #cdb98a; --on: var(--ink);
+  --decor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='180' fill='none' stroke='%23c4dcec' stroke-width='3'%3E%3Cpath d='M0 30h220M0 75h220M0 120h220M0 165h220'/%3E%3C/svg%3E"); }
+.world-bloom { --ground: #0f6e78; --hole: #0a4f57; --tile: #dcf6ea; --tile-edge: #8cc9b4; --on: #fff;
+  --decor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='180' fill='%231f838c'%3E%3Cg id='a'%3E%3Ccircle cx='44' cy='32' r='8'/%3E%3Ccircle cx='56' cy='42' r='8'/%3E%3Ccircle cx='51' cy='56' r='8'/%3E%3Ccircle cx='37' cy='56' r='8'/%3E%3Ccircle cx='32' cy='42' r='8'/%3E%3C/g%3E%3Cuse href='%23a' x='112' y='84'/%3E%3Ccircle cx='150' cy='36' r='5'/%3E%3Ccircle cx='70' cy='134' r='5'/%3E%3C/svg%3E"); }
+.world-castle { --ground: #a8326e; --hole: #7d1f4d; --tile: #fff0d9; --tile-edge: #dcb184; --on: #fff;
+  --decor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='180' fill='%23bd4a83'%3E%3Cpath id='a' d='M40 22l6 12 13 2-9 9 2 13-12-6-12 6 2-13-9-9 13-2z'/%3E%3Cuse href='%23a' x='116' y='82'/%3E%3Cpath d='M150 24l12 14-12 14-12-14zM62 122l9 11-9 11-9-11z'/%3E%3C/svg%3E"); }
+.world-snow { --ground: #cfe8f7; --hole: #9cc2da; --tile: #fff; --tile-edge: #93b8d1; --on: var(--ink);
+  --decor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='180' fill='none' stroke='%23e9f6fd' stroke-width='5' stroke-linecap='round'%3E%3Cpath id='a' d='M40 22v32M26 30l28 16M54 30L26 46'/%3E%3Cuse href='%23a' x='112' y='80'/%3E%3Cg stroke='none' fill='%23e9f6fd'%3E%3Ccircle cx='130' cy='34' r='5'/%3E%3Ccircle cx='182' cy='58' r='4'/%3E%3Ccircle cx='66' cy='126' r='6'/%3E%3Ccircle cx='24' cy='150' r='4'/%3E%3C/g%3E%3C/svg%3E"); }
+.world, .band, .choose-sky, .choose-ground { background: var(--decor), var(--ground); color: var(--on); }
+/* 튀는 별과 도장이 화면을 옆으로 늘리지 않게 한다. 세로는 그대로 스크롤할 수 있다. */
+.world { min-height: 100dvh; overflow-x: clip; }
+.desk, .picker, .grownup section { --on: var(--ink); color: var(--ink); background: var(--paper); }
+
+/* ---------- 누르는 것 ---------- */
+.round-button, .big-button, .card, .choice, .chip, .plain-button {
+  --edge: color-mix(in oklab, var(--face, #ddd6ea), #000 24%);
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--face, var(--paper)); color: var(--ink);
+  box-shadow: 0 5px 0 var(--edge);
+  transition: transform .08s, box-shadow .08s;
+}
+:is(.round-button, .big-button, .card, .choice, .chip, .plain-button):active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 var(--edge); }
+
+.round-button { width: var(--tap); height: var(--tap); flex: none; border-radius: 50%; font-size: 32px; }
+.avatar { padding: 6px; }
+.bulb { --face: var(--star); }
+.chip { min-height: 48px; padding: 0 16px; gap: 6px; border-radius: 24px; font-size: 20px; line-height: 1; }
+.chip svg { font-size: 22px; }
+.plain-button { font: 400 19px 'Poor Story', sans-serif; -webkit-text-stroke: .035em; min-height: 52px; padding: 0 20px; border-radius: 16px; --face: #ece6f5; }
+.plain-button.danger { --face: var(--stop); color: #fff; }
+.big-button { min-height: var(--tap); padding: 0 18px; gap: 8px; border-radius: 22px; font-size: 30px; line-height: 1; white-space: nowrap; }
+.big-button svg { font-size: 28px; }
+.big-button:disabled { opacity: .45; }
+.go-button, .next-button { flex: 1; --face: var(--go); --edge: var(--go-edge); }
+.stop-button { flex: 1; --face: var(--stop); color: #fff; }
+.remove-button, .quiet-button { --face: #ece6f5; font-size: 25px; }
+.quiet-button { flex: 1; }
+.step-button { --face: var(--star); padding: 0 14px; font-size: 25px; }
+.choice { flex: 1; flex-direction: column; gap: 6px; min-height: 160px; border-radius: 32px; font-size: 30px; line-height: 1; }
+.choice > svg:not(.size-20) { width: 84px; height: 84px; }
+.picker .choice { min-height: 140px; font-size: 23px; --face: #ece6f5; }
+.choice[aria-pressed='true'] { outline: 5px solid var(--go-edge); outline-offset: 0; }
+.card-up { --face: #ff8262; }
+.card-down { --face: #5bb8f7; }
+.card-left { --face: #ffcb3d; }
+.card-right { --face: #b993f5; }
+/* 돌기 카드는 왼쪽·오른쪽 화살표와 같은 색이라 이미 아는 색으로 구별한다. */
+.card-turnL { --face: #ffcb3d; }
+.card-turnR { --face: #b993f5; }
+.card-go { --face: #5fd3b4; }
+
+/* ---------- 문제 화면 ---------- */
+.play {
+  height: 100dvh; max-width: 1240px; margin: 0 auto;
+  display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: 10px;
+  padding: max(10px, env(safe-area-inset-top)) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
+.top-bar .title { margin-right: auto; }
+.top-bar { display: flex; align-items: center; gap: 12px; padding: 0 12px; }
+/* 휴대폰을 세우면 화면 아래에 붙은 종이, 넓은 화면에서는 떠 있는 종이. */
+.desk { display: grid; gap: 14px; width: 100%; max-width: 640px; margin: 0 auto; border-radius: 30px 30px 0 0; padding: 12px 8px max(16px, env(safe-area-inset-bottom)); }
+.say { position: relative; display: flex; align-items: center; gap: 10px; min-height: calc(var(--tap) + 8px); padding: 4px 14px 4px 6px; border-radius: 24px; background: #fff0c2; }
+/* 말풍선 꼬리는 바로 아래 지렁이 머리를 가리킨다. */
+.say::after { content: ''; position: absolute; left: 24px; top: calc(100% - 1px); border: solid transparent; border-width: 13px 12px 0 4px; border-top-color: #fff0c2; }
+.say p { flex: 1; font-size: 22px; line-height: 1.2; }
+.say .round-button { width: max(40px, var(--tap) - 6px); height: max(40px, var(--tap) - 6px); font-size: 28px; }
+
+@media (min-width: 700px) and (min-height: 700px) {
+  :root { --tap: 76px; }
+  .title { font-size: 36px; }
+  .play { padding-bottom: 20px; }
+  .top-bar { padding-inline: 20px; }
+  .desk { gap: 20px; padding: 20px 20px 26px; border-radius: 34px; box-shadow: 0 8px 0 #2b1b3d2e; }
+  .say p { font-size: 28px; }
+}
+@media (min-width: 700px) and (orientation: landscape), (max-height: 480px) and (orientation: landscape) {
+  .play { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(340px, 43%); column-gap: 16px; padding-bottom: max(12px, env(safe-area-inset-bottom)); padding-right: max(12px, env(safe-area-inset-right)); }
+  .play > header { grid-column: 1 / -1; padding-right: 0; }
+  .desk { align-self: safe center; border-radius: 34px; }
+}
+@media (max-height: 480px) {
+  .play { gap: 6px; }
+  .card-arrow { width: 30px; height: 30px; }
+  .desk { gap: 11px; padding: 8px 8px 13px; }
+  .say p { font-size: 18px; }
+  .card-name { display: none; }
+  .tool .obstacle, .tool-art { width: 32px; height: 32px; }
+  .my-maps a { width: 44px; height: 44px; }
+}
+/* 옆으로 눕힌 휴대폰은 높이가 모자라서, 조작판이 제목 줄 옆자리까지 쓴다. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .play > header { grid-column: 1; }
+  .play > .desk { grid-area: 1 / 2 / -1 / 3; }
+}
+
+/* ---------- 길 ---------- */
+/* 성공할 때 튀는 별이 화면을 늘리지 않게 여기서만 자른다. 화면 전체를 자르면 낮은 창에서 단추까지 스크롤할 수 없다. */
+.board-fit { overflow: clip; overflow-clip-margin: 8px; container-type: size; min-width: 0; min-height: 0; display: grid; place-items: center; }
+.board {
+  --cell: min((100cqw - 20px) / var(--cols), (100cqh - 12px) / var(--rows), 158px);
+  position: relative; display: grid; grid-template-columns: repeat(var(--cols), var(--cell)); grid-auto-rows: var(--cell);
+}
+.cell { position: relative; display: grid; place-items: center; }
+/* 가위로 오린 색종이처럼 칸마다 조금씩 기울인다. */
+.path::before { content: ''; position: absolute; inset: 4%; background: var(--tile); border-radius: 20% 24% 18% 26%; box-shadow: 0 calc(var(--cell) * .045) 0 var(--tile-edge); }
+.path:nth-child(3n)::before { rotate: 2deg; border-radius: 26% 18% 24% 20%; }
+.path:nth-child(3n + 1)::before { rotate: -2deg; }
+.obstacle { width: 88%; }
+.goal { position: relative; width: 74%; animation: bob 1.6s ease-in-out infinite; }
+/* 사과가 남아 있으면 별은 아직 자고 있다. */
+.goal.asleep { opacity: .5; filter: grayscale(.7); animation: none; }
+.apple { position: relative; width: 62%; }
+button.cell { cursor: pointer; }
+button.cell:active::before { filter: brightness(.94); }
+.flower { position: relative; width: 62%; transition: transform .3s; }
+/* 지나간 꽃과 별은 모서리로 비켜나, 어느 꽃에서 방향을 바꿨는지 몸통 옆에 남는다. */
+.goal { transition: transform .3s; }
+.met { transform: translate(-50%, -50%) scale(.55); }
+.burrow { position: absolute; inset: 6%; }
+.on-board { pointer-events: none; position: absolute; left: 0; top: 0; width: var(--cell); height: var(--cell); transform: translate(calc(var(--c) * var(--cell)), calc(var(--r) * var(--cell))); }
+.walker { padding: calc(var(--cell) * .08); transition: transform .42s cubic-bezier(.3, .9, .4, 1); }
+.walker-body { width: 100%; height: 100%; }
+/* 돌기 문제에서 보는 쪽. 머리 둘레를 돌며 가리킨다. */
+.nose { position: absolute; inset: 0; z-index: 1; transition: transform .42s cubic-bezier(.3, .9, .4, 1); }
+.nose i { position: absolute; left: 28%; top: -23%; width: 44%; height: 32%; background: var(--ink); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.nose i::before { content: ''; position: absolute; inset: 24% 20% 12%; background: var(--star); clip-path: inherit; }
+.photo { border-radius: 50%; object-fit: cover; border: 4px solid var(--worm); background: #fff; }
+/* 카드 한 장이 남긴 몸통. 이 칸 가운데에서 다음 칸 가운데까지 뻗는다. */
+.trace-turn { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink); }
+.trace-turn i { position: absolute; left: 27%; bottom: 27%; width: 46%; height: 146%; border-radius: calc(var(--cell) * .23); background: var(--face); box-shadow: inset 0 0 0 calc(var(--cell) * .03) #2b1b3d33; animation: stretch .42s cubic-bezier(.3, .9, .4, 1); }
+.trace-turn svg { position: relative; width: 32%; height: 32%; }
+
+/* ---------- 지렁이 몸이 되는 카드 ---------- */
+.worm { display: flex; align-items: center; min-width: 0; }
+.worm-head { width: calc(var(--tap) - 8px); height: calc(var(--tap) - 8px); flex: none; position: relative; z-index: 1; }
+.worm > .big-button { margin-left: 12px; }
+.program { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 84px); gap: 4px; margin-left: -3px; }
+.commands { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.commands.with-turns { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.card { flex-direction: column; min-width: 0; height: calc(var(--tap) + 4px); border-radius: 18px; }
+/* 마디와 마디를 잇는 분홍 몸통 */
+.segment { position: relative; display: grid; }
+.segment::before { content: ''; position: absolute; left: -12px; right: 50%; top: 32%; height: 36%; background: var(--worm); border-block: 3px solid var(--worm-line); }
+.segment .card { position: relative; border-radius: 22px; }
+.card-hole { --face: #fff; border: 3px dashed var(--worm-edge); }
+.card-arrow { width: 34px; height: 34px; flex: none; }
+.hole-mark { display: grid; place-items: center; font-size: 30px; color: #a83a58; }
+.card-name { font-size: 17px; line-height: 1; margin-top: 2px; }
+.commands .card:disabled { opacity: .45; }
+.slot { display: grid; place-items: center; height: calc(var(--tap) + 4px); border-radius: 22px; border: 3px dashed #cdbfe0; color: #75658c; font-size: 20px; }
+.selected { outline: 5px solid var(--ink); outline-offset: 1px; z-index: 1; }
+.active { transform: translateY(-7px) scale(1.08); outline: 5px solid var(--ink); z-index: 1; }
+.stopped { outline: 5px dashed var(--stop); outline-offset: 1px; z-index: 1; }
+.glow { animation: glow 1s ease-in-out infinite; z-index: 1; }
+.wave .segment { animation: wave .45s ease-in-out 2; animation-delay: calc(var(--i) * 70ms); }
+
+/* 되풀이. 한 장짜리는 카드에 횟수표를 달고, 묶음은 분홍 띠로 둘러싸 한 덩어리로 보이게 한다. */
+.again-button { --face: #ff9db3; padding: 0 14px; gap: 6px; font-size: 26px; }
+.again-button ~ .big-button { padding: 0 10px; }
+.again-button svg { font-size: 26px; }
+.times { position: absolute; right: 1px; top: -9px; min-width: 30px; padding: 4px 6px; border-radius: 13px; background: var(--ink); color: #fff; font-size: 16px; line-height: 1; }
+.looped { position: relative; width: fit-content; max-width: 100%; padding: 5px 6px 9px 0; }
+.looped::before { content: ''; position: absolute; inset: 0 0 0 calc(var(--tap) / 2 - 8px); border-radius: 26px; background: #ffd6df; }
+.looped .program { position: relative; }
+.looped .program { flex: 0 1 auto; }
+.loop-tail { --face: #ff9db3; position: relative; width: 84px; flex: 0 1 auto; margin-left: 5px; border-radius: 22px; }
+.loop-tail:disabled { opacity: 1; }
+.loop-tail .card-arrow { width: 28px; height: 28px; }
+.loop-count { font-size: 21px; line-height: 1.1; }
+
+/* 카드가 많아 좁아지면 횟수표가 화살표를 가린다. 이름 자리로 내린다. */
+.crowded .times { left: 0; right: 0; top: auto; bottom: 5px; margin: auto; width: fit-content; min-width: 0; padding: 3px 5px; font-size: 15px; }
+.crowded .card-name { display: none; }
+.crowded .card:not(.card-me) { justify-content: flex-start; padding-top: 8px; }
+@media (max-height: 480px) {
+  .crowded .card:not(.card-me) { padding-top: 5px; }
+  .crowded .card-arrow { width: 20px; height: 20px; }
+  .crowded .times { bottom: 3px; padding: 2px 5px; font-size: 13px; }
+}
+
+/* 만약에. 카드마다 어느 꽃의 약속인지 꽃을 달아 둔다. */
+.slot-flower { width: 60%; max-width: 40px; }
+.slot-word { font: 400 18px 'Poor Story', sans-serif; -webkit-text-stroke: .035em; }
+.flower-tag { position: absolute; right: 2px; top: -11px; width: 30px; height: 30px; padding: 3px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px var(--ink); }
+
+/* 내 카드. 별이 그려진 흰 카드이고, 속에 든 카드가 겉에 작게 보인다. */
+.card-me { --face: #fff; --edge: #a8326e; border: 3px solid #a8326e; gap: 3px; }
+.commands.with-me { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.25fr); }
+.me-star { width: 30px; height: 30px; flex: none; }
+.me-inside { display: flex; gap: 1px; }
+.me-inside i { display: grid; place-items: center; width: 17px; height: 17px; border-radius: 5px; background: var(--face); font: 400 13px/1 'Bagel Fat One', sans-serif; -webkit-text-stroke: 0; }
+.me-inside svg { width: 12px; height: 12px; }
+.me-empty { --face: #ece6f5; color: #75658c; }
+.me-now { outline: 2px solid var(--ink); z-index: 1; }
+.me-head { flex: none; display: flex; align-items: center; gap: 2px; padding: 0 8px 0 4px; font-size: 21px; }
+.me-head svg { width: 32px; height: 32px; }
+.inside-row { padding: 6px; border-radius: 26px; background: #fbe3ee; }
+.inside-row .program { margin-left: 4px; }
+.inside-row .segment::before { display: none; }
+.inside-row .slot { background: #fff; }
+.fixed-row .card { height: calc(var(--tap) - 4px); }
+@media (max-height: 480px) {
+  .me-star { width: 22px; height: 22px; }
+  .me-inside i { width: 15px; height: 15px; }
+  .inside-row { padding: 3px 6px; }
+  .fixed-row .card { height: 40px; }
+  .fixed-row .me-star { display: none; }
+}
+/* 짧은 휴대폰을 세웠을 때. 줄이 하나 더 있어도 길이 너무 작아지지 않게 한다. */
+@media (max-height: 700px) and (orientation: portrait) {
+  .desk:has(.fixed-row) { gap: 8px; }
+  .desk:has(.fixed-row) .say { min-height: 58px; }
+  .fixed-row .card { height: 38px; }
+  .fixed-row :is(.me-star, .card-name) { display: none; }
+  .fixed-row .worm-head { width: 42px; height: 42px; }
+  .inside-row { padding: 3px 6px; }
+}
+/* 아주 낮은 화면에서는 줄이 하나 더 있는 만큼 틈과 높이를 줄인다. */
+@media (max-height: 320px) {
+  .desk:has(.fixed-row) { gap: 6px; padding: 5px 8px 9px; }
+  .desk:has(.fixed-row) .say { min-height: 44px; }
+  .fixed-row .card { height: 28px; }
+  .fixed-row .worm-head { width: 32px; height: 32px; }
+  .fixed-row .card-arrow { width: 22px; height: 22px; }
+  .inside-row { padding: 0 6px; }
+}
+
+/* ---------- 모자 ---------- */
+.hats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.hat { position: relative; min-height: 64px; display: grid; place-items: center; border-radius: 18px; background: #ece6f5; }
+.hat svg { width: 56px; overflow: visible; }
+.hat[aria-pressed='true'] { outline: 5px solid var(--go-edge); }
+.hat:disabled > svg { opacity: .28; filter: grayscale(1); }
+.hat span { position: absolute; right: 6px; bottom: 4px; display: flex; align-items: center; gap: 2px; font: 400 16px 'Bagel Fat One', sans-serif; }
+.hat span svg { width: 20px; }
+.colors { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+.colors .hat { min-height: 52px; }
+.colors .hat span { right: 2px; bottom: 2px; gap: 0; font-size: 14px; }
+.colors .hat span svg { width: 16px; height: 16px; }
+.color-dot { width: 34px; height: 34px; border-radius: 50%; background: var(--worm); box-shadow: inset 0 0 0 3px var(--worm-edge); }
+.hat:disabled .color-dot { opacity: .35; }
+.new-hat span { width: 40px; }
+.new-hat span svg { width: 100%; }
+.new-hat { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 6px; border-radius: 20px; background: #fff0c2; font-size: 21px; }
+.new-hat svg { width: 56px; overflow: visible; }
+@media (max-height: 480px) { .new-hat { padding: 3px; font-size: 18px; } .new-hat svg { width: 38px; } }
+
+/* 오늘의 놀이. 징검다리처럼 하나씩 건너간다. */
+.daily { align-self: center; justify-self: center; display: grid; gap: clamp(8px, 2.4vh, 22px); width: min(100% - 44px, 460px); }
+.daily li { position: relative; display: flex; align-items: center; gap: 14px; min-height: min(92px, 19vh); padding: 6px 16px; border-radius: 30px 36px 28px 34px; background: var(--ground); color: var(--on); font-size: 26px; box-shadow: 0 6px 0 #2b1b3d40; }
+.daily li:nth-child(even) { translate: 14px 0; }
+.daily li:nth-child(odd) { translate: -6px 0; }
+.daily-mark { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--paper); color: var(--ink); font-size: 30px; }
+.daily-mark svg { max-width: 42px; }
+.daily-next { outline: 6px solid var(--star); }
+.daily-here { width: 56px; height: 56px; margin-left: auto; animation: bob 1.6s ease-in-out infinite; }
+@media (max-height: 480px) { .daily li { font-size: 21px; } .daily-mark { width: 40px; height: 40px; font-size: 24px; } .daily-mark svg { max-width: 32px; } .daily-here { width: 42px; height: 42px; } }
+
+/* 둘이서 할 때 누구 차례인지 */
+.turns { flex: none; display: flex; align-items: center; gap: 4px; padding: 4px 6px; border-radius: 26px; background: var(--paper); }
+.turns svg { width: 30px; height: 30px; opacity: .3; filter: grayscale(1); transition: transform .2s; }
+.turns .my-turn { opacity: 1; filter: none; transform: scale(1.2); }
+
+@media (max-height: 480px) { .turns { gap: 2px; padding: 3px; } .turns svg { width: 22px; height: 22px; } .top-bar:has(.turns) { gap: 8px; } }
+
+/* ---------- 오늘의 도장 ---------- */
+.today { flex: none; display: flex; align-items: center; gap: 2px; padding: 5px 8px; border-radius: 20px; background: var(--paper); }
+.today svg { width: 22px; height: 22px; }
+.today .empty { opacity: .3; filter: grayscale(1); }
+.today .today-stamp { width: 44px; height: 44px; animation: stamp .45s cubic-bezier(.3, 1.6, .6, 1); }
+.stamp-button { padding: 7px; }
+.stamp-button svg { width: 100%; height: 100%; }
+.month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; text-align: center; }
+.weekday { font-size: 16px; color: #75658c; }
+.day { display: grid; place-items: center; height: 38px; border-radius: 12px; background: #f4f0fa; font: 400 16px 'Bagel Fat One', sans-serif; -webkit-text-stroke: 0; }
+.day svg { width: 36px; height: 36px; }
+.today-cell { outline: 4px solid var(--go-edge); outline-offset: -2px; }
+.month-button { --face: #ece6f5; width: 52px; height: 52px; font-size: 26px; }
+.month-button:disabled { opacity: .35; }
+@media (max-width: 599px) {
+  .map-header { gap: 8px; }
+  .map-header .logo { font-size: 26px; }
+  .map-header > .round-button { width: 58px; height: 58px; }
+}
+@media (max-height: 480px) { .today { padding: 3px 6px; } .today svg { width: 17px; height: 17px; } .today .today-stamp { width: 36px; height: 36px; } }
+
+/* ---------- 내 길 만들기 ---------- */
+.making .obstacle { position: relative; width: 80%; }
+.tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.tool { --face: #ece6f5; }
+.tool[aria-pressed='true'] { --face: var(--star); outline: 4px solid var(--ink); outline-offset: -1px; }
+.tool .obstacle, .tool-art { width: 38px; height: 38px; }
+.my-maps { display: flex; gap: 8px; overflow-x: auto; padding: 4px; margin: -4px 0; }
+.my-maps a { flex: none; width: 52px; height: 52px; padding: 4px; border-radius: 12px; background: #5fbf62; }
+
+/* ---------- 연습 ---------- */
+.field { position: relative; min-height: 0; margin: 10px 14px 8px; overflow: hidden; background: var(--tile); border-radius: 44px 36px 48px 34px; box-shadow: 0 0 0 7px var(--hole); touch-action: none; }
+.thing { position: absolute; width: 84px; height: 84px; margin: -42px 0 0 -42px; }
+.field .burrow { inset: 24% -14% -16%; width: 128%; }
+.thing.big { width: 120px; height: 120px; margin: -60px 0 0 -60px; }
+.draggable { cursor: grab; touch-action: none; transform: translate(var(--dx), var(--dy)); transition: transform .25s; }
+.held { cursor: grabbing; transition: none; z-index: 2; }
+.held svg { transform: scale(1.15); }
+.waiting { animation: bob .6s ease-in-out infinite; }
+.keys-field { min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 14px; }
+.keycaps { display: grid; grid-template-areas: '. up .' 'left down right'; gap: 8px; justify-content: center; font-size: 26px; color: var(--ink); }
+.keycaps kbd { display: grid; place-items: center; width: 60px; height: 52px; border-radius: 14px; background: #fff; box-shadow: 0 5px 0 var(--hole); }
+.keycaps .pressed { background: var(--face); transform: translateY(4px); box-shadow: 0 1px 0 var(--hole); }
+.key-up { grid-area: up; } .key-left { grid-area: left; } .key-down { grid-area: down; } .key-right { grid-area: right; }
+.key-left svg { rotate: 270deg; } .key-down svg { rotate: 180deg; } .key-right svg { rotate: 90deg; }
+
+/* ---------- 홈 지도 ---------- */
+.map { --row: 96px; position: relative; overflow: hidden; height: max(100dvh, calc(var(--rows) * var(--row))); }
+.band { position: absolute; left: 0; right: 0; }
+.hills { position: absolute; left: 0; bottom: calc(100% - 1px); width: 100%; height: 38px; }
+.hills-soil { height: 18px; }
+.road { position: absolute; inset: 0; width: 100%; height: 100%; }
+.road path { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.road-hole { stroke: #2b1b3d40; stroke-width: 34px; }
+.road-body { stroke: var(--worm); stroke-width: 26px; }
+.road-rings { stroke: var(--worm-edge); stroke-width: 26px; stroke-dasharray: 3 17; stroke-linecap: butt !important; }
+.map-header, .map-footer, .sign { position: absolute; left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right)); display: flex; align-items: center; gap: 12px; color: var(--on); }
+.map-header { z-index: 1; top: max(10px, env(safe-area-inset-top)); }
+.map-footer { bottom: max(10px, env(safe-area-inset-bottom)); justify-content: center; gap: 8px; }
+.map-footer > * { padding: 0 14px; }
+.sign { translate: 0 -50%; }
+.sign-right { justify-content: flex-end; }
+.star-count { display: flex; align-items: center; gap: 6px; font-size: 28px; }
+.gate { font-size: 18px; line-height: 1.2; }
+.gate svg { width: 26px; height: 26px; }
+.gate .empty { opacity: .35; filter: grayscale(1); }
+
+.stone { --size: 62px; position: absolute; width: var(--size); height: var(--size); translate: -50% -50%; display: grid; place-items: center; border-radius: 46% 54% 50% 50% / 52% 48% 52% 48%; background: var(--paper); color: var(--ink); box-shadow: 0 5px 0 #2b1b3d59; font-size: 27px; transition: transform .08s; }
+a.stone:active { transform: translateY(4px); }
+.stone-label { position: relative; }
+.stone-label svg { width: 36px; height: 36px; }
+.stone-caption { position: absolute; top: calc(100% + 4px); font: 400 20px/1 'Poor Story', sans-serif; -webkit-text-stroke: .035em; color: #fff; white-space: nowrap; }
+.stone.next { --size: 70px; z-index: 2; box-shadow: 0 0 0 6px var(--star), 0 9px 0 4px #2b1b3d59; }
+/* 머리가 걸터앉을 자리만큼 숫자를 내린다. */
+.next .stone-label { margin-top: 14px; }
+.stone.done { background: none; box-shadow: none; }
+.stone-star { position: absolute; inset: -14px; width: calc(100% + 28px); height: calc(100% + 28px); filter: drop-shadow(0 4px 0 #2b1b3d4d); }
+.done .stone-label { font-size: 23px; margin-top: 5px; }
+.done .stone-label svg { width: 28px; height: 28px; }
+.done .stone-caption { top: calc(100% + 8px); }
+.stone.locked { --size: 40px; background: #2b1b3d59; color: #ffffffa6; box-shadow: none; font-size: 18px; }
+.locked:is(.world-note, .world-snow) { background: #2b1b3d8c; color: #fff; }
+.medal { flex: none; width: 56px; height: 56px; }
+.here { position: absolute; z-index: 1; width: 56px; height: 56px; bottom: calc(100% - 24px); left: calc(50% - 28px); animation: bob 1.6s ease-in-out infinite; pointer-events: none; }
+@media (min-width: 600px) {
+  .map { --row: 98px; }
+  .logo { font-size: 44px; }
+}
+@media (min-width: 700px) and (min-height: 700px) {
+  .map { --row: 97px; }
+  .map-header, .map-footer, .sign { left: 28px; right: 28px; }
+  .hills { height: 44px; } .hills-soil { height: 24px; }
+  .stone { --size: 70px; } .stone.next { --size: 78px; } .stone.locked { --size: 48px; }
+  .here { width: 62px; height: 62px; left: calc(50% - 31px); }
+}
+.hold { position: relative; overflow: hidden; min-height: 48px; border-radius: 24px; background: #55302a; color: #fff; font-size: 19px; line-height: 1; touch-action: none; }
+.hold::before { content: ''; position: absolute; inset: 0; background: #a83a58; transform: scaleX(0); transform-origin: left; }
+.hold.holding::before { transform: none; transition: transform 3s linear; }
+.hold span { position: relative; }
+.picker { margin: auto; width: min(420px, calc(100vw - 32px)); border-radius: 34px; font-size: 20px; line-height: 1.3; }
+.picker::backdrop { background: #2b1b3db3; }
+
+/* ---------- 상장 ---------- */
+.award { min-height: 100dvh; max-width: 760px; margin: 0 auto; display: grid; grid-template-rows: auto 1fr auto; gap: 14px; padding: max(10px, env(safe-area-inset-top)) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+.paper { align-self: center; margin: 0 14px; display: grid; justify-items: center; gap: 12px; padding: 24px 16px; text-align: center; color: var(--ink); --on: var(--ink); background: #fffdf5; border: 6px double #d98a00; outline: 8px solid #fffdf5; border-radius: 6px; font-size: 21px; line-height: 1.4; }
+.paper-medal { width: 92px; }
+.paper h2 { font-size: 40px; line-height: 1.1; -webkit-text-stroke: .05em; }
+.paper-name { width: min(100%, 300px); }
+.paper input { width: 100%; padding: 4px; text-align: center; font-size: 32px; border-bottom: 4px dotted #d98a00; border-radius: 0; }
+.paper input::placeholder { color: #75658c; font-size: 24px; }
+.paper-day { min-height: 1.4em; }
+.paper-sign { display: flex; align-items: center; gap: 8px; font-size: 26px; }
+.award-desk .big-button { font-size: 24px; }
+@media (min-width: 700px) and (min-height: 700px) { .award { padding-bottom: 20px; } }
+@page { margin: 12mm; }
+@media print {
+  body, .world { background: none; min-height: 0; }
+  .award { display: block; min-height: 0; padding: 0; }
+  .top-bar, .award-desk, .star-rain { display: none; }
+  .paper { margin: 20px; padding: 60px 30px; gap: 26px; font-size: 26px; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .paper input { outline: none; }
+  .paper input::placeholder { color: transparent; }
+}
+
+/* 놀이는 지도 어디에서나 누를 수 있게 화면 아래에 떠 있다. 그만큼 지도 아래를 비운다. */
+.plays { position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 10px; padding: 10px 12px max(12px, env(safe-area-inset-bottom)); border-radius: 26px 26px 0 0; background: var(--ink); }
+.plays .chip { flex: 0 1 auto; }
+.plays .play-today { --face: var(--star); }
+@media (max-width: 599px) and (min-height: 481px) {
+  .plays { gap: 8px; padding-inline: 10px; }
+  .plays .chip { flex: 1 1 0; flex-direction: column; gap: 3px; min-height: 56px; padding: 0 4px; border-radius: 18px; font-size: 17px; }
+}
+.map.with-plays { box-sizing: border-box; height: calc(max(100dvh, var(--rows) * var(--row)) + 82px); border-bottom: 82px solid #7a4b3a; }
+@media (max-height: 480px) {
+  .plays { left: auto; right: max(12px, env(safe-area-inset-right)); padding: 6px 10px max(8px, env(safe-area-inset-bottom)); }
+  .map.with-plays { height: calc(max(100dvh, var(--rows) * var(--row)) + 60px); border-bottom-width: 60px; }
+}
+
+/* 지도가 길어서, 별과 캐릭터 단추는 화면 위에 늘 떠 있다. 눕힌 휴대폰은 자리가 모자라 그대로 둔다. */
+@media (min-height: 481px) {
+  .map .map-header { position: fixed; z-index: 3; left: 0; right: 0; top: 0; padding: max(8px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 12px max(16px, env(safe-area-inset-left)); background: var(--ground); border-radius: 0 0 26px 26px; }
+}
+
+/* ---------- 첫 화면: 지렁이가 언덕 뒤에서 올라와 별을 본다 ---------- */
+.choose { min-height: 100dvh; display: grid; grid-template-rows: minmax(150px, 1fr) auto; }
+.choose-sky { position: relative; overflow: hidden; }
+.choose-sky .hills { bottom: -1px; z-index: 1; height: clamp(36px, 9vh, 90px); }
+.choose-worm { --w: clamp(84px, 24vh, 190px); position: absolute; left: calc(50% - var(--w) / 2); bottom: 0; width: var(--w); height: 64%; animation: rise 1s cubic-bezier(.2, 1.3, .5, 1) .2s backwards; }
+.choose-worm i { position: absolute; left: 22%; right: 22%; top: calc(var(--w) * .6); bottom: -40px; background: repeating-linear-gradient(var(--worm) 0 17px, var(--worm-edge) 17px 21px); }
+.choose-worm svg { position: relative; width: 100%; }
+.choose-star { position: absolute; left: calc(50% + clamp(30px, 9vh, 90px)); top: 9%; width: clamp(44px, 13vh, 110px); rotate: 12deg; }
+.choose-ground { display: grid; justify-items: center; align-content: start; gap: 20px; padding: 10px 16px max(28px, 7vh); }
+.choose-ground .title { font-size: clamp(30px, 6vh, 46px); }
+
+/* ---------- 어른 화면 ---------- */
+.grownup { max-width: 720px; margin: 0 auto; display: grid; align-content: start; gap: 16px; padding: max(16px, env(safe-area-inset-top)) env(safe-area-inset-right) max(24px, env(safe-area-inset-bottom)) env(safe-area-inset-left); font: 400 17px/1.6 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; -webkit-text-stroke: 0; }
+.grownup section { margin: 0 12px; border-radius: 26px; padding: 20px; display: grid; gap: 12px; justify-items: start; }
+.grownup h2 { font: 400 25px/1.2 'Poor Story', sans-serif; -webkit-text-stroke: .04em; }
+.grownup dl { display: grid; gap: 12px; }
+.grownup dt { font-weight: 700; }
+.stage-list { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 18px; }
+.stage-list li { display: flex; justify-content: space-between; }
+.stuck-list { display: grid; gap: 4px; }
+.setting { display: flex; align-items: center; gap: 12px; min-height: 48px; cursor: pointer; }
+.setting input { width: 28px; height: 28px; flex: none; accent-color: var(--go-edge); }
+
+/* 지도에서 지렁이를 놓쳤을 때. 지렁이가 있는 쪽 끝에 띄운다. 그쪽으로는 늘 더 스크롤할 수 있어서, 가려진 돌이나 단추도 볼 수 있다. */
+.find-worm { position: fixed; z-index: 2; right: max(14px, env(safe-area-inset-right)); display: flex; align-items: center; gap: 4px; min-height: 60px; padding: 4px 14px 6px 8px; border-radius: 30px; background: var(--star); color: var(--ink); font-size: 28px; box-shadow: 0 5px 0 #d98a00, 0 8px 14px #2b1b3d40; }
+.find-up { top: calc(12px + env(safe-area-inset-top)); }
+.find-down { bottom: calc(16px + env(safe-area-inset-bottom)); }
+.with-plays .find-down { bottom: calc(96px + env(safe-area-inset-bottom)); }
+@media (min-height: 481px) { .find-up { top: calc(100px + env(safe-area-inset-top)); } }
+@media (max-height: 480px) { .with-plays .find-down { bottom: calc(74px + env(safe-area-inset-bottom)); } }
+
+.week { width: 100%; display: grid; gap: 6px; }
+.week li { display: grid; grid-template-columns: 1.4em minmax(0, 1fr) 6.5em; align-items: center; gap: 10px; }
+.week-bar { height: 16px; border-radius: 8px; background: #ece6f5; overflow: hidden; }
+.week-bar i { display: block; height: 100%; border-radius: 8px; background: var(--go); }
+.news { width: 100%; padding: 12px 14px; border: 2px solid #cdbfe0; border-radius: 14px; background: #fff; color: inherit; font: inherit; resize: none; field-sizing: content; }
+
+/* 쉬는 시간: 별이 하나씩 뜨는 밤하늘 아래 지렁이가 잔다. */
+.night { align-self: center; justify-self: center; display: grid; justify-items: center; gap: clamp(8px, 4vh, 36px); width: min(100% - 32px, 460px); }
+.night-stars { display: grid; grid-template-columns: repeat(5, 1fr); gap: clamp(4px, 2vh, 18px) 10px; width: 100%; justify-items: center; }
+.night-stars svg { width: min(52px, 9vh); opacity: .22; filter: grayscale(1); transition: opacity .6s, filter .6s; }
+.night-stars svg:nth-child(even) { translate: 0 28%; }
+.night-stars .lit { opacity: 1; filter: none; }
+.night-worm { width: min(170px, 26vh); height: min(170px, 26vh); }
+.say > p:first-child { padding-left: 10px; }
+.setting select { min-height: 44px; padding: 0 12px; border: 2px solid var(--ink); border-radius: 14px; background: #fff; color: inherit; font: inherit; }
+
+/* 첫 문제의 손가락. 카드는 글자를 가리지 않게 위에서 아래로 짚고, 출발은 글자 옆 빈자리에 둔다. */
+.card, .go-button { position: relative; }
+.finger { position: absolute; right: 2px; bottom: 0; font-size: 34px; line-height: 1; color: var(--star); filter: drop-shadow(0 0 1.5px var(--ink)) drop-shadow(0 0 1.5px var(--ink)); animation: press 1s ease-in-out infinite; pointer-events: none; }
+.finger svg { width: 1em; height: 1em; font-size: inherit; }
+.card .finger { right: calc(50% - .5em); bottom: calc(100% - 3px); rotate: 180deg; z-index: 2; }
+.go-button .finger { right: 14px; bottom: 6px; font-size: 44px; }
+@media (max-height: 480px) { .finger { font-size: 28px; } .go-button .finger { font-size: 34px; } }
+
+/* 졸업장 뒤로 별이 내린다. */
+.star-rain { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.star-rain svg { position: absolute; top: -50px; left: calc(var(--i) * 7.3%); width: calc(22px + var(--i) * 7px - var(--i) * var(--i) * .4px); animation: rain 5s linear infinite; animation-delay: calc(var(--i) * -1.37s); }
+.world:has(.star-rain) { position: relative; }
+.star-rain + .award { position: relative; }
+.version { text-align: center; color: #fff; }
+
+/* ---------- 움직임 ---------- */
+.cheer { animation: cheer .5s ease-in-out 4; }
+.bump-up { animation: bump .35s; --bx: 0; --by: -18%; } .bump-down { animation: bump .35s; --bx: 0; --by: 18%; }
+.bump-left { animation: bump .35s; --bx: -18%; --by: 0; } .bump-right { animation: bump .35s; --bx: 18%; --by: 0; }
+.burst svg { position: absolute; left: 35%; top: 35%; width: 30%; animation: burst .9s ease-out both; }
+.burst svg:nth-child(1) { --a: 0deg; } .burst svg:nth-child(2) { --a: 60deg; } .burst svg:nth-child(3) { --a: 120deg; }
+.burst svg:nth-child(4) { --a: 180deg; } .burst svg:nth-child(5) { --a: 240deg; } .burst svg:nth-child(6) { --a: 300deg; }
+@keyframes press { 50% { transform: translate(-3px, -7px) scale(1.08); } }
+@keyframes rain { to { transform: translateY(calc(100vh + 100px)) rotate(200deg); } }
+@keyframes bob { 50% { translate: 0 -7%; } }
+@keyframes cheer { 50% { translate: 0 -14%; rotate: 8deg; } }
+@keyframes bump { 45% { translate: var(--bx) var(--by); } }
+@keyframes glow { 50% { box-shadow: 0 0 0 7px #ff9d00, 0 5px 0 7px #ff9d00; } }
+@keyframes wave { 50% { translate: 0 -12px; } }
+@keyframes stamp { from { transform: scale(.3) rotate(-30deg); } }
+@keyframes stretch { from { height: 46%; } }
+@keyframes rise { from { transform: translateY(105%); } }
+@keyframes burst { from { transform: rotate(var(--a)) translateY(0) scale(.4); } to { transform: rotate(var(--a)) translateY(-330%) scale(1); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: 0s !important; }
+  .hold.holding::before { transition-duration: 3s !important; }
+  .glow { box-shadow: 0 0 0 7px #ff9d00 !important; }
+  .burst, .star-rain { display: none; }
+}

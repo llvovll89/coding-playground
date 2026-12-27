@@ -1,0 +1,48 @@
+import { useEffect, useRef, type ReactNode } from 'react';
+import { HouseIcon } from '@phosphor-icons/react/dist/icons/House';
+import { SpeakerHighIcon } from '@phosphor-icons/react/dist/icons/SpeakerHigh';
+import { ArrowFatRightIcon } from '@phosphor-icons/react/dist/icons/ArrowFatRight';
+import { speak, useAutoSpeak, useCanSpeak } from '../audio/speech';
+import { isMakeOpen, newAward, stepAfter, useProgress } from '../core/progress';
+import { isMine } from '../core/custom';
+import { awardHref, HOME, fromToday, hrefFor, MAKE, replaceRoute, TODAY, useRoute } from '../route';
+
+export function TopBar({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <header className="top-bar">
+      <a href={HOME} className="round-button" aria-label="처음 화면으로"><HouseIcon weight="fill" /></a>
+      <h1 className="title truncate">{title}</h1>
+      {children}
+    </header>
+  );
+}
+
+/** 안내 말풍선. 바뀔 때마다 읽어 주고, 스피커를 누르면 다시 읽는다. */
+export function SayBar({ text }: { text: string }) {
+  useAutoSpeak(text);
+  const canSpeak = useCanSpeak();
+  return (
+    <div className="say">
+      {canSpeak && <button type="button" className="round-button" aria-label="다시 읽어 주기" onClick={() => speak(text)}><SpeakerHighIcon weight="fill" /></button>}
+      <p role="status">{text}</p>
+    </div>
+  );
+}
+
+/** 끝낸 뒤의 큰 버튼 하나. 다음 것이 없으면 처음 화면으로 간다. */
+export function NextButton({ id }: { id: string }) {
+  const progress = useProgress();
+  const next = stepAfter(id, progress);
+  const link = useRef<HTMLAnchorElement>(null);
+  useEffect(() => { link.current?.focus({ preventScroll: true }); }, []);
+  // 받은 길을 푼 기기에서는 만들기가 아직 잠겨 있을 수 있다.
+  const mine = isMine(id) && isMakeOpen(progress);
+  const { today } = useRoute();
+  const award = newAward(id, progress);
+  const href = award ? (today ? fromToday(awardHref(award)) : awardHref(award)) : today ? TODAY : mine ? MAKE : next ? hrefFor(next) : HOME;
+  return (
+    <a href={href} className="big-button next-button" ref={link} onClick={event => { event.preventDefault(); replaceRoute(href); }}>
+      {award === 'all' ? '졸업장 받기' : award ? '상장 받기' : today ? '다음' : mine ? '또 만들기' : next ? '다음' : '처음으로'}<ArrowFatRightIcon weight="fill" aria-hidden="true" />
+    </a>
+  );
+}

@@ -1,0 +1,89 @@
+import { useLayoutEffect, useState } from 'react';
+import { Backup } from '../components/Backup';
+import { News } from '../components/News';
+import { TopBar } from '../components/Chrome';
+import { levelName, levelsOf, STAGES, stageOf, type Level, type Stage } from '../core/levels';
+import { REST_CHOICES } from '../core/rest';
+import { DAILY_GOAL } from '../core/stamps';
+import { EMPTY, MAKE_OPENS_AFTER, STUCK, progressStore, starsIn, stuckLevels, useProgress } from '../core/progress';
+
+const GUIDE = [
+  { name: '친해지기', what: '누르기와 끌기를 익힙니다. 마우스를 고르면 움직이기, 클릭, 화살표 키도 연습합니다.', ask: '이미 익숙하면 건너뛰어도 됩니다.' },
+  { name: '순서', what: '명령을 차례로 놓으면 그대로 실행된다는 것을 배웁니다.', ask: '출발을 누르기 전에 “어디로 갈 것 같아?” 하고 물어보세요.' },
+  { name: '맞혀 보기', what: `놓인 카드를 읽고 지렁이가 도착할 칸에 별을 놓습니다. 순서 문제를 ${stageOf('guess').opens?.stars}개 풀면 열립니다.`, ask: '손가락으로 한 칸씩 짚으며 카드를 소리 내어 읽게 하세요. 틀리면 지렁이가 지나간 길을 같이 되짚어 보세요.' },
+  { name: '사과 모으기', what: `사과를 모두 먹어야 별을 먹을 수 있습니다. 어느 것부터 갈지 순서를 궁리합니다. 맞혀 보기를 ${stageOf('apple').opens?.stars}개 풀면 열립니다.`, ask: '“어느 사과부터 먹을까?” 하고 먼저 계획을 말하게 하세요.' },
+  { name: '고치기', what: `틀린 곳을 찾아 고칩니다. 순서 문제를 ${stageOf('fix').opens?.stars}개 풀면 열립니다.`, ask: '답을 알려 주기보다 “어디까지는 맞았어?” 하고 물어보세요.' },
+  { name: '반복', what: `같은 움직임을 묶어서 짧게 줄입니다. 앞의 네 문제는 카드 한 장을, 뒤의 네 문제는 카드 묶음을 되풀이합니다. 고치기 문제를 ${stageOf('loop').opens?.stars}개 풀면 열립니다.`, ask: '“어떤 게 자꾸 나와?” 하고 규칙을 말로 해 보게 하세요.' },
+  { name: '그리기', what: `반복 카드로 ㄱ, ㄴ, ㄷ 같은 글자와 그림을 그립니다. 반복 문제를 ${stageOf('draw').opens?.stars}개 풀면 열립니다.`, ask: '먼저 손가락으로 글자를 쓰면서 몇 칸씩 가는지 같이 세어 보세요.' },
+  { name: '만약에', what: `꽃을 만날 때마다 정해 둔 대로 방향을 바꿉니다. 코딩의 “만약 ~라면”에 해당합니다. 반복 문제를 ${stageOf('rule').opens?.stars}개 풀면 열립니다.`, ask: '“빨간 꽃을 만나면 어떻게 하기로 했지?” 하고 약속을 말로 해 보게 하세요. 어려워하면 몇 달 뒤에 다시 해도 됩니다.' },
+  { name: '내 카드', what: `카드 여러 장을 묶어 나만의 카드로 만들고 여러 번 씁니다. 코딩의 ‘함수’입니다. 앞의 네 문제는 정해진 내 카드를 쓰고, 뒤의 네 문제는 속을 직접 채웁니다. 반복 문제를 ${stageOf('card').opens?.stars}개 풀면 열립니다.`, ask: '“양치하기”처럼 여러 동작에 이름 하나를 붙인 말을 같이 찾아보세요.' },
+  { name: '돌기', what: `“앞으로, 왼쪽 돌기, 오른쪽 돌기”로 갑니다. 화면이 아니라 지렁이가 보는 쪽이 기준이라 엔트리나 스크래치로 넘어갈 때 도움이 됩니다. 내 카드 문제를 ${stageOf('turn').opens?.stars}개 풀면 열립니다.`, ask: '지렁이가 아래를 보면 왼쪽과 오른쪽이 바뀌어 보입니다. 헷갈려하면 아이가 일어서서 지렁이처럼 직접 돌아 보게 하세요.' },
+  { name: '한 칸씩', what: '출발한 뒤 노란 “한 칸씩” 단추를 누르면 지렁이가 멈춰 서고, 누를 때마다 한 걸음만 갑니다.', ask: '틀렸을 때 “어느 카드까지 맞았는지 한 칸씩 보자” 하고 써 보세요.' },
+  { name: '보여 줘', what: '같은 문제를 네 번 틀리면 오른쪽 위에 전구가 나옵니다. 누르면 지렁이가 푸는 모습을 한 번 보여 주고 카드를 비웁니다. 직접 풀어야 별을 받습니다.', ask: '보고 난 뒤 “지렁이가 어떻게 했지?” 하고 말로 먼저 해 보게 하세요.' },
+  { name: '노래하는 카드', what: '방향마다 음이 달라서, 출발하면 놓은 순서가 멜로디로 들립니다.', ask: '눈을 감고 듣고 “방금 어느 카드였을까?” 하고 맞혀 봐도 재미있습니다.' },
+  { name: '쉬는 시간', what: '정한 시간만큼 놀면 문제와 문제 사이에 쉬는 화면이 나옵니다. 20초 동안 별 열 개가 다 뜨면 다시 놀 수 있습니다. 5분 넘게 손대지 않았으면 쉰 것으로 보고 처음부터 셉니다. 아래 설정에서 시간을 바꾸거나 끌 수 있습니다.', ask: '같이 창밖을 보면서 무엇이 보이는지 말해 보세요. 그만하기로 했다면 이때가 멈추기 좋습니다.' },
+  { name: '오늘의 놀이', what: `전에 푼 문제, 새 문제, 깜짝 문제를 날마다 하나씩 골라 줍니다. 여러 번 틀렸던 문제가 하루걸러 다시 나옵니다. 순서 문제를 ${MAKE_OPENS_AFTER}개 풀면 홈 아래에 “오늘 놀이” 단추가 생깁니다.`, ask: '무엇을 할지 고르기 어려워하면 이것만 해도 충분합니다.' },
+  { name: '깜짝 문제', what: `풀 때마다 새 길이 나오고 조금씩 멀어지며, 여섯 번째부터 사과도 나옵니다. 순서 문제를 ${MAKE_OPENS_AFTER}개 풀면 열립니다.`, ask: '끝이 없으니 “도장 받을 때까지만 하자”처럼 미리 정하고 시작하세요.' },
+  { name: '둘이서', what: `한 사람은 별, 한 사람은 사과가 되어 카드를 한 장씩 번갈아 놓습니다. 순서 문제를 ${MAKE_OPENS_AFTER}개 풀면 열립니다.`, ask: '“왜 그 카드를 놓았어?” 하고 서로 물어보세요. 어른이 가끔 틀려 주면 아이가 고치며 배웁니다.' },
+  { name: '내 길 만들기', what: `직접 길을 그려 문제를 냅니다. 순서 문제를 ${MAKE_OPENS_AFTER}개 풀면 열리고, 스스로 풀어 낸 길만 저장됩니다.`, ask: '아이가 낸 문제를 어른이 풀어 주세요. 일부러 틀리고 고쳐 달라고 해도 좋습니다.' },
+];
+
+export function Grownup() {
+  const progress = useProgress();
+  const stuck = stuckLevels(progress).slice(0, 5);
+  // 홈 지도의 맨 아래에서 들어오므로, 그대로 두면 제목과 홈 단추가 화면 위로 벗어난다.
+  useLayoutEffect(() => { window.scrollTo(0, 0); }, []);
+  const [asking, setAsking] = useState(false);
+  return (
+    <main className="world world-soil"><div className="grownup">
+      <TopBar title="어른 화면" />
+      <section>
+        <h2>어디까지 왔나요</h2>
+        <ul className="stage-list">{STAGES.map(({ id, name }) => <li key={id}><span>{name}</span><span>{starsIn(id, progress)} / {levelsOf(id).length}</span></li>)}</ul>
+        {stuck.length ? <>
+          <p>여러 번 틀렸던 문제입니다. 같은 단계에 몰려 있으면 옆에서 한 문제를 같이 풀어 주세요.</p>
+          <ul className="stuck-list">{stuck.map(level => <li key={level.id}><b>{levelName(level as Level & { stage: Stage })}</b>: {progress.fails[level.id]}번 틀리고 {progress.done.includes(level.id) ? '풀었어요' : '아직 푸는 중이에요'}</li>)}</ul>
+        </> : <p>{STUCK}번 이상 틀린 문제는 아직 없습니다. 생기면 여기에 보여 드립니다.</p>}
+      </section>
+      <News />
+      <section>
+        <h2>이렇게 해 보세요</h2>
+        <p>하루 10~15분, 2~3문제면 충분합니다. 처음 몇 번은 옆에서 같이 해 주세요. 틀려도 점수가 깎이지 않고, 두 번째부터 힌트가 나옵니다.</p>
+        <dl>{GUIDE.map(item => <div key={item.name}><dt>{item.name}</dt><dd>{item.what} {item.ask}</dd></div>)}</dl>
+        <p>하루에 {DAILY_GOAL}개를 풀면 오늘의 도장을 받습니다. 이미 푼 문제를 다시 풀어도 셉니다. 빠진 날이 있어도 잃는 것은 없으니, 도장을 받으면 쉬게 해 주세요. 도장이 모이면 지렁이 몸 색을 하나씩 고를 수 있습니다.</p>
+        <p>한 단계를 모두 풀면 상장을 받습니다. 이름을 써서 종이로 뽑을 수 있고, 지도의 메달을 누르면 다시 볼 수 있습니다. 모든 문제를 풀면 졸업장이 나옵니다.</p>
+        <p>모두 풀었다면 ScratchJr나 엔트리로 넘어가기 좋습니다.</p>
+      </section>
+      <section>
+        <h2>앱처럼 쓰기</h2>
+        <p>홈 화면에 두면 아이콘을 눌러 바로 열 수 있고, 인터넷이 없어도 됩니다.</p>
+        <p><b>아이패드·아이폰</b>: Safari의 공유 단추에서 “홈 화면에 추가”를 누릅니다. 별은 Safari와 따로 저장되니, 먼저 추가하고 그 아이콘으로 시작하세요.</p>
+        <p><b>안드로이드·컴퓨터</b>: Chrome 메뉴에서 “홈 화면에 추가”나 “설치”를 누릅니다.</p>
+      </section>
+      <section>
+        <h2>설정</h2>
+        <label className="setting"><input type="checkbox" checked={!progress.muted} onChange={event => progressStore.set({ muted: !event.target.checked })} />효과음과 자동으로 읽어 주기</label>
+        <label className="setting"><input type="checkbox" checked={progress.slow} onChange={event => progressStore.set({ slow: event.target.checked })} />지렁이가 천천히 움직이기</label>
+        <label className="setting">쉬는 시간 알리기
+          <select value={progress.restAfter} onChange={event => progressStore.set({ restAfter: Number(event.target.value) })}>
+            {REST_CHOICES.map(minutes => <option key={minutes} value={minutes}>{minutes ? `${minutes}분마다` : '끄기'}</option>)}
+          </select>
+        </label>
+        <label className="setting"><input type="checkbox" checked={progress.unlockAll} onChange={event => progressStore.set({ unlockAll: event.target.checked })} />모든 문제 열기</label>
+      </section>
+      <section>
+        <h2>기록</h2>
+        <p>별, 도장, 논 시간, 이름, 사진, 만든 길은 이 기기의 브라우저에만 저장되고 밖으로 보내지 않습니다.</p>
+        <Backup />
+        {asking ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="basis-full">모은 별과 모자, 도장, 논 시간, 상장과 이름, 사진, 만든 길, 설정이 모두 지워집니다. 되돌릴 수 없습니다.</p>
+            <button type="button" className="plain-button danger" onClick={() => { progressStore.set(EMPTY); setAsking(false); }}>모두 지우기</button>
+            <button type="button" className="plain-button" onClick={() => setAsking(false)}>그대로 두기</button>
+          </div>
+        ) : <button type="button" className="plain-button" onClick={() => setAsking(true)}>기록 지우기</button>}
+      </section>
+      <p className="version">꼬마 코딩 {import.meta.env.VITE_VERSION}</p>
+    </div></main>
+  );
+}
