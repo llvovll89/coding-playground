@@ -487,15 +487,18 @@ async function check({ name, width, height, touch }, part) {
 
     // 한 칸씩: 누르지 않으면 서 있고, 누르면 한 칸만 간다
     await page.goto(`${base}#/play/seq-4`); await page.getByRole('heading', { name: '순서 4' }).waitFor();
-    await card('오른쪽'); await card('아래'); await card('위'); await press(button('출발'));
-    await page.locator('.trace').first().waitFor(); await press(button('한 칸씩')); await says('한 칸씩 가 보자');
+    await card('오른쪽'); await card('아래'); await card('위');
+    // 첫 칸을 가는 순간 페이지 안에서 바로 누른다. 밖에서 누르면 컴퓨터가 바쁠 때 지렁이가 이미 끝까지 가 버린다
+    await page.evaluate(() => { new MutationObserver((_, look) => { if (document.querySelector('.trace')) { look.disconnect(); document.querySelector('.step-button').click(); } }).observe(document.body, { childList: true, subtree: true }); });
+    await press(button('출발')); await says('한 칸씩 가 보자');
     const stood = await at(); await fits('한 칸씩', true); await page.waitForTimeout(1100); await shot('46-step');
     assert.equal(await at(), stood, '누르지 않았는데 감');
     // 빠르게 누르다 끝나도 카드가 빠지지 않는다
     // 끝날 때까지 누르고, 끝나서 '빼기'로 바뀌는 순간 세 번 더 누른다. 시간을 재며 누르면 컴퓨터가 멈칫할 때 보호 시간(0.6초)을 넘긴다
-    await page.evaluate(() => new Promise(resolve => {
+    await page.evaluate(() => new Promise((resolve, reject) => {
       const next = () => document.querySelector('.desk .flex.gap-2 button');
       const timer = setInterval(() => { if (next().matches('.step-button')) next().click(); }, 60);
+      setTimeout(() => { clearInterval(timer); reject(new Error('빼기로 바뀌지 않음')); }, 9000);
       new MutationObserver((_, look) => { if (!next().matches('.remove-button')) return; look.disconnect(); clearInterval(timer); for (let i = 0; i < 3; i++) next().click(); resolve(); }).observe(document.querySelector('.desk'), { childList: true, subtree: true });
     }));
     await says('하나씩 살펴보자'); assert.equal(await page.locator('.program .card').count(), 3, '한 칸 더를 누르다 카드가 빠짐');
