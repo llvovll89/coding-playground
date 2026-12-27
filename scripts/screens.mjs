@@ -72,9 +72,12 @@ async function check({ name, width, height, touch }, part) {
   // 저장해 두기(sw.js)는 offline 갈래에서만 켠다. 화면마다 글꼴을 모두 내려받으면 느려진다.
   const context = await browser.newContext({ serviceWorkers: part === 'offline' ? 'allow' : 'block', viewport: { width, height }, hasTouch: touch, isMobile: touch, locale: 'ko-KR' });
   // 나머지 화면은 배치가 다를 뿐이라 지렁이 걸음(0.4~0.7초)만 빨리 돌린다. 실제 속도는 아래 두 화면에서 본다.
-  if (!REAL_SPEED.includes(name) || part === 'lessons') await context.addInitScript(() => { const wait = window.setTimeout; window.setTimeout = (run, ms, ...rest) => wait(run, ms >= 400 && ms <= 700 ? ms * .35 : ms, ...rest); });
+  // 첫걸음(0.45초)은 줄이지 않는다. 그 전까지가 '출발'을 두 번 눌렀을 때 둘째 누름을 버리는 시간이라, 줄이면 컴퓨터가 바쁠 때 둘째 누름이 '멈춤'으로 받아들여진다.
+  const quick = !REAL_SPEED.includes(name) || part === 'lessons';
+  if (quick) await context.addInitScript(() => { const wait = window.setTimeout; window.setTimeout = (run, ms, ...rest) => wait(run, ms > 450 && ms <= 700 ? ms * .35 : ms, ...rest); });
   const page = await context.newPage();
-  page.setDefaultTimeout(9000);
+  // 실제 속도로는 가장 긴 문제(11걸음)가 바쁠 때 7초를 넘겨서 넉넉히 기다린다.
+  page.setDefaultTimeout(quick ? 9000 : 15000);
   const errors = [];
   /** 누르기 어려운 단추. 여러 화면의 것을 모아 끝에 한꺼번에 알린다. */
   const hard = new Set();
