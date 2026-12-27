@@ -87,7 +87,8 @@ function settle(state: PuzzleState, result: RunResult): PuzzleState {
   };
 }
 
-const execute = (state: PuzzleState) => (state.level.mine ? runMine(state.level, state.program) : state.level.face ? runTurns(state.level, state.program) : state.level.rules
+/** 놓은 카드를 끝까지 실행해 본다. 문제마다 규칙이 달라도 화면은 같은 기록을 받는다. */
+export const execute = (state: Plan & { level: Level }) => (state.level.mine ? runMine(state.level, state.program) : state.level.face ? runTurns(state.level, state.program) : state.level.rules
   ? runRules(state.level, state.program as Program)
   : { result: runProgram(state.level.rows, flatten(state)), uses: unroll(state) });
 

@@ -1,4 +1,4 @@
-import { useEffect, useReducer } from 'react';
+import { useEffect, useReducer, useState } from 'react';
 import { PlayIcon } from '@phosphor-icons/react/dist/icons/Play';
 import { StopIcon } from '@phosphor-icons/react/dist/icons/Stop';
 import { useAfterSteps } from '../afterSteps';
@@ -15,10 +15,12 @@ import { FIRST_STEP_MS, pace, STEP_MS } from '../core/pace';
 import { progressStore, useProgress } from '../core/progress';
 import { useWinWords } from '../today';
 import { WORLD_OF } from '../core/world';
+import { Lesson } from './Lesson';
 
 /** 카드를 읽고 지렁이가 도착할 칸에 별을 놓는다. 부르는 쪽에서 key={level.id}로 새로 시작시킨다. */
 export function Guess({ level }: { level: Level }) {
   const [{ path, star, phase, frame, manual, say }, dispatch] = useReducer(guessReducer, level, initGuess);
+  const [help, setHelp] = useState(false);
   const program = level.given ?? [];
   const { slow } = useProgress();
   const winWords = useWinWords(say);
@@ -45,16 +47,17 @@ export function Guess({ level }: { level: Level }) {
   const missed = phase === 'missed';
   useEffect(() => { if (missed) progressStore.miss(level.id); }, [missed, level.id]);
 
+  if (help) return <Lesson stage="guess" onDone={() => setHelp(false)} />;
   return (
     <main className={`world world-${WORLD_OF[level.stage]}`}><div className="play">
-      <TopBar title={levelName({ id: level.id, stage: 'guess' })}>{won && <TodayDots />}</TopBar>
+      <TopBar title={levelName({ id: level.id, stage: 'guess' })} onHelp={running || won ? undefined : () => setHelp(true)}>{won && <TodayDots />}</TopBar>
       <Board
         world={WORLD_OF[level.stage]} rows={level.rows} at={path[frame]} trail={path.slice(0, frame).map((at, i) => ({ at, dir: program[i]! }))}
         star={star} look={running ? program[frame] : null} won={won}
         onPick={at => { if (running || won) return; playSound('pop'); dispatch({ type: 'star', at }); }}
       />
       <section className="desk" onClickCapture={afterSteps}>
-        <SayBar text={won ? winWords : say} />
+        <SayBar text={won ? winWords : say} cards />
         <ProgramRow
           plan={{ program, times: program.map(() => 1), loops: 1 }} slots={level.slots} selected={null} disabled
           active={running && frame > 0 ? { card: frame - 1, nth: 1, loop: 1 } : null} stopped={null} hinted={null}

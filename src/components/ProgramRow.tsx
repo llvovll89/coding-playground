@@ -37,7 +37,7 @@ export function ProgramRow({ plan: { program, times, loops }, repeat, rules, ins
   return (
     <div className={`worm ${repeat === 'all' ? 'looped' : ''} ${className}`}>
       {head ?? <Character className="worm-head" mood={mood} />}
-      <ol className={`program ${repeat === 'card' && slots > 4 ? 'crowded' : ''} ${mood === 'yum' ? 'wave' : ''}`} aria-label={label}>
+      <ol className={`program ${slots > 4 ? 'long' : ''} ${repeat === 'card' && slots > 4 ? 'crowded' : ''} ${mood === 'yum' ? 'wave' : ''}`} aria-label={label}>
         {Array.from({ length: slots }, (_, i) => {
           const dir = program[i];
           const state = `${active?.card === i ? 'active' : ''} ${stopped?.card === i ? 'stopped' : ''} ${hinted === i ? 'glow' : ''}`;

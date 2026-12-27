@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ChangeEvent, type CSSProperties, type ReactNode } from 'react';
 import { ArrowsOutCardinalIcon } from '@phosphor-icons/react/dist/icons/ArrowsOutCardinal';
+import { BookOpenIcon } from '@phosphor-icons/react/dist/icons/BookOpen';
 import { CursorIcon } from '@phosphor-icons/react/dist/icons/Cursor';
 import { HandGrabbingIcon } from '@phosphor-icons/react/dist/icons/HandGrabbing';
 import { HandPointingIcon } from '@phosphor-icons/react/dist/icons/HandPointing';
@@ -29,7 +30,7 @@ import { practicesFor, type InputKind } from '../core/practice';
 import { isAllDone, isLevelOpen, isMakeOpen, isStageDone, isStageOpen, nextUp, progressStore, starsIn, useProgress } from '../core/progress';
 import { WORLD_OF, type World } from '../core/world';
 import { shrinkPhoto } from '../photo';
-import { awardHref, hrefFor, MAKE, PAIR, SURPRISE, TODAY } from '../route';
+import { awardHref, hrefFor, learnHref, MAKE, PAIR, SURPRISE, TODAY } from '../route';
 
 const PRACTICE_ICON = { tap: HandTapIcon, drag: HandGrabbingIcon, hover: CursorIcon, click: MouseLeftClickIcon, keys: ArrowsOutCardinalIcon };
 const WIDE = window.matchMedia('(min-width: 600px)');
@@ -110,6 +111,7 @@ function JourneyMap({ input }: { input: InputKind }) {
       {STAGES.map(({ id, name, opens }, i) => (
         <Sign key={id} world={WORLD_OF[id]} name={name} band={bands[i + 1]}>
           {opens && !isStageOpen(id, progress) && <Gate name={stageOf(opens.after).name} need={opens.stars} have={starsIn(opens.after, progress)} />}
+          {isStageOpen(id, progress) && !isStageDone(id, progress) && <a href={learnHref(id)} className="round-button help-button" aria-label={`${name} 그림 설명`}><BookOpenIcon weight="fill" /></a>}
           {isStageDone(id, progress) && <a href={awardHref(id)} className="medal" aria-label={`${name} 박사 상장 보기`}><MedalShape className="size-full" /></a>}
           {i === STAGES.length - 1 && isAllDone(progress) && <a href={awardHref('all')} className="chip">졸업장</a>}
         </Sign>

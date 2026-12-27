@@ -1,13 +1,15 @@
 import { useLayoutEffect } from 'react';
-import { getLevel, STAGES } from './core/levels';
+import { needsLesson } from './core/lessons';
+import { getLevel, levelsOf, STAGES } from './core/levels';
 import { PRACTICES } from './core/practice';
-import { isAllDone, isLevelOpen, isMakeOpen, isStageDone, useProgress } from './core/progress';
+import { isAllDone, isLevelOpen, isMakeOpen, isStageDone, isStageOpen, progressStore, useProgress } from './core/progress';
 import { useResting } from './rest';
-import { useRoute } from './route';
+import { hrefFor, replaceRoute, useRoute } from './route';
 import { Award } from './screens/Award';
 import { Grownup } from './screens/Grownup';
 import { Guess } from './screens/Guess';
 import { Home } from './screens/Home';
+import { Lesson } from './screens/Lesson';
 import { Make } from './screens/Make';
 import { Practice } from './screens/Practice';
 import { Rest } from './screens/Rest';
@@ -39,8 +41,15 @@ export default function App() {
     const item = PRACTICES.find(practice => practice.id === id);
     if (item) return <Practice key={item.id} item={item} />;
   }
+  if (page === 'learn') {
+    const stage = STAGES.find(item => item.id === id)?.id;
+    // 설명을 다 보면 그 단계에서 아직 안 푼 첫 문제로 간다.
+    if (stage && isStageOpen(stage, progress)) return <Lesson key={stage} stage={stage} onDone={() => { progressStore.learn(stage); replaceRoute(hrefFor((levelsOf(stage).find(level => !progress.done.includes(level.id)) ?? levelsOf(stage)[0]).id)); }} />;
+  }
   if (page === 'play') {
     const level = getLevel(id);
+    const stage = STAGES.find(item => item.id === level?.stage)?.id;
+    if (level && stage && isLevelOpen(level, progress) && needsLesson(stage, progress)) return <Lesson key={stage} stage={stage} onDone={() => progressStore.learn(stage)} />;
     if (level && isLevelOpen(level, progress)) return level.stage === 'guess' ? <Guess key={level.id} level={level} /> : <Puzzle key={level.id} level={level} />;
   }
   return <Home />;

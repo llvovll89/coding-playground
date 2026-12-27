@@ -1,7 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import '@fontsource/poor-story/400.css';
-import '@fontsource/bagel-fat-one/400.css';
+import '@fontsource-variable/pretendard';
 import './index.css';
 import App from './App';
 import { keepOffline } from './pwa';

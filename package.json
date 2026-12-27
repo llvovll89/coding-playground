@@ -12,8 +12,7 @@
     "check:screens": "node scripts/screens.mjs"
   },
   "dependencies": {
-    "@fontsource/bagel-fat-one": "^5.3.1",
-    "@fontsource/poor-story": "^5.3.1",
+    "@fontsource-variable/pretendard": "^6.0.0",
     "@phosphor-icons/react": "^2.1.10",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"

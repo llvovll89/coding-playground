@@ -1,4 +1,4 @@
-import { useEffect, useReducer } from 'react';
+import { useEffect, useReducer, useState } from 'react';
 import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/icons/ArrowCounterClockwise';
 import { BackspaceIcon } from '@phosphor-icons/react/dist/icons/Backspace';
 import { ArrowFatRightIcon } from '@phosphor-icons/react/dist/icons/ArrowFatRight';
@@ -28,6 +28,7 @@ import { isMakeOpen, progressStore, useProgress } from '../core/progress';
 import { WORLD_OF, type World } from '../core/world';
 import { MAKE, useRoute } from '../route';
 import { facing, startAngle, TURNS } from '../core/turns';
+import { Lesson } from './Lesson';
 import { canShow, initPuzzle, puzzleReducer, TRY_AGAIN, YOUR_TURN } from '../core/puzzle';
 
 const KEY_DIR: Record<string, Dir> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
@@ -39,6 +40,7 @@ const TEAMS = ['별', '사과'];
 /** 부르는 쪽에서 key={level.id}로 문제마다 새로 시작시킨다. */
 export function Puzzle({ level, surprise }: { level: Level; surprise?: { number: number; pair: boolean; world: World; onNext: () => void } }) {
   const [state, dispatch] = useReducer(puzzleReducer, level, initPuzzle);
+  const [help, setHelp] = useState(false);
   const progress = useProgress();
   const { slow } = progress;
   const winWords = useWinWords(surprise?.pair ? '둘이서 해냈어! 별을 먹었어!' : state.say);
@@ -99,7 +101,7 @@ export function Puzzle({ level, surprise }: { level: Level; surprise?: { number:
 
   // 키보드가 있으면 화살표 키로도 카드를 놓는다.
   useEffect(() => {
-    if (running || won) return;
+    if (running || won || help) return;
     function onKey(event: KeyboardEvent) {
       if (event.ctrlKey || event.altKey || event.metaKey) return;
       const dir = (face ? KEY_TURN : KEY_DIR)[event.key];
@@ -111,7 +113,7 @@ export function Puzzle({ level, surprise }: { level: Level; surprise?: { number:
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [running, won, face]);
+  }, [running, won, help, face]);
 
   // 컴퓨터를 처음 만지는 아이는 '누른다'는 말을 모를 수 있어서, 맨 첫 문제에서만 누를 곳을 짚어 준다.
   const guide = level.id === 'seq-1' && phase === 'edit' && !progress.done.includes(level.id) ? (!program.length ? 'card' : program[0] === 'right' ? 'go' : null) : null;
@@ -126,9 +128,11 @@ export function Puzzle({ level, surprise }: { level: Level; surprise?: { number:
   const canRedraw = level.stage === 'my' && isMakeOpen(progress);
   const title = level.stage === 'my' ? '내 길' : pair ? '둘이서' : level.stage === 'new' ? `깜짝 문제 ${number}` : levelName({ id: level.id, stage: level.stage });
 
+  // 놓던 카드를 잃지 않도록 화면만 바꾼다.
+  if (help && level.stage !== 'my' && level.stage !== 'new') return <Lesson stage={level.stage} onDone={() => setHelp(false)} />;
   return (
     <main className={`world world-${world}`}><div className="play">
-      <TopBar title={title}>
+      <TopBar title={title} onHelp={level.stage === 'my' || level.stage === 'new' || running || won ? undefined : () => setHelp(true)}>
         {canRedraw && <a href={`${MAKE}/${level.id}`} className="round-button" aria-label="길 고치기"><PencilSimpleIcon weight="fill" /></a>}
         {pair && !won && <span className="turns" role="img" aria-label={`${TEAMS[state.turn]} 차례`}><StarShape className={state.turn === 0 ? 'my-turn' : ''} /><Apple className={state.turn === 1 ? 'my-turn' : ''} /></span>}
         {won && <TodayDots />}
@@ -141,7 +145,7 @@ export function Puzzle({ level, surprise }: { level: Level; surprise?: { number:
         look={angle !== undefined ? facing(angle) : running ? dirAt(step) : null} angle={angle} stuck={phase === 'failed'} bump={bumping && stopIndex !== null ? dirAt(stopIndex) : null} won={won}
       />
       <section className="desk" onClickCapture={afterSteps}>
-        <SayBar text={won ? winWords : pair && phase === 'edit' && [level.say, TRY_AGAIN, YOUR_TURN].includes(state.say) ? `${TEAMS[state.turn]} 차례야! 카드를 놓거나 출발!` : state.say} />
+        <SayBar text={won ? winWords : pair && phase === 'edit' && [level.say, TRY_AGAIN, YOUR_TURN].includes(state.say) ? `${TEAMS[state.turn]} 차례야! 카드를 놓거나 출발!` : state.say} cards={!face} />
         {mine?.kind === 'make' && (
           <ProgramRow
             className="fixed-row" label="지렁이가 갈 순서" inside={inside} disabled

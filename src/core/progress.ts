@@ -34,6 +34,8 @@ export interface Progress extends Stamps {
   fails: Readonly<Record<string, number>>;
   /** 상장에 쓰는 이름. 이 기기에만 있다. */
   name: string;
+  /** 그림 설명을 본 단계. */
+  lessons: readonly Stage[];
   /** 단계마다 상장을 받은 날. */
   awards: Readonly<Partial<Record<AwardId, string>>>;
   /** 날마다 논 시간과 푼 수. 최근 것만 남긴다. */
@@ -45,7 +47,7 @@ export interface Progress extends Stamps {
 export type AwardId = Stage | 'all';
 export const NAME_MAX = 10;
 
-export const EMPTY: Progress = { input: null, done: [], unlockAll: false, muted: false, slow: false, restAfter: 15, photo: null, maps: [], surprises: 0, hat: 'sprout', color: 'pink', fails: {}, name: '', awards: {}, log: [], plan: null, day: '', solved: 0, stamps: [] };
+export const EMPTY: Progress = { input: null, done: [], unlockAll: false, muted: false, slow: false, restAfter: 15, photo: null, maps: [], surprises: 0, hat: 'sprout', color: 'pink', fails: {}, name: '', lessons: [], awards: {}, log: [], plan: null, day: '', solved: 0, stamps: [] };
 export const PROGRESS_KEY = storageKey('progress-v1');
 /** 순서 별을 이만큼 모으면 길을 만들고 깜짝 문제를 풀 수 있다. */
 export const MAKE_OPENS_AFTER = 5;
@@ -72,6 +74,7 @@ export function parseProgress(raw: string | null): Progress {
     color: isColor(v.color) ? v.color : 'pink',
     fails: v.fails && typeof v.fails === 'object' ? Object.fromEntries(Object.entries(v.fails).filter(([id, count]) => KNOWN.has(id) && Number.isSafeInteger(count) && count > 0)) : {},
     name: typeof v.name === 'string' ? v.name.slice(0, NAME_MAX) : '',
+    lessons: Array.isArray(v.lessons) ? STAGES.map(({ id }) => id).filter(id => (v.lessons as unknown[]).includes(id)) : [],
     awards: v.awards && typeof v.awards === 'object' ? Object.fromEntries(Object.entries(v.awards).filter(([id, day]) => (id === 'all' || STAGES.some(stage => stage.id === id)) && isDay(day))) : {},
     log: readLog(v.log, stamps),
     plan: readPlan(v.plan),
@@ -144,6 +147,11 @@ export const progressStore = {
   finish(id: string) {
     const { done } = progressStore.get();
     if (!done.includes(id)) progressStore.set({ done: [...done, id] });
+  },
+  /** 그림 설명을 봤다. 다음부터는 저절로 나오지 않는다. */
+  learn(stage: Stage) {
+    const { lessons } = progressStore.get();
+    if (!lessons.includes(stage)) progressStore.set({ lessons: [...lessons, stage] });
   },
   /** 상장을 처음 연 날을 받은 날로 적는다. */
   receive(stage: AwardId) {

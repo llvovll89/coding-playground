@@ -4,7 +4,7 @@ import { loadBundle } from './bundle.mjs';
 
 const m = await loadBundle(`
   export * from './src/core/engine'; export * from './src/core/hint'; export * from './src/core/levels';
-  export * from './src/core/puzzle'; export * from './src/core/progress'; export * from './src/core/practice'; export * from './src/core/map'; export * from './src/core/repeat'; export * from './src/core/custom'; export * from './src/core/rules'; export * from './src/core/hats'; export * from './src/core/stamps'; export * from './src/core/guess'; export * from './src/core/mine'; export * from './src/core/daily'; export * from './src/core/backup'; export * from './src/core/turns'; export * from './src/core/colors'; export * from './src/core/rest'; export * from './src/core/log'; export * from './src/core/news';
+  export * from './src/core/puzzle'; export * from './src/core/progress'; export * from './src/core/practice'; export * from './src/core/map'; export * from './src/core/repeat'; export * from './src/core/custom'; export * from './src/core/rules'; export * from './src/core/hats'; export * from './src/core/stamps'; export * from './src/core/guess'; export * from './src/core/mine'; export * from './src/core/daily'; export * from './src/core/backup'; export * from './src/core/turns'; export * from './src/core/colors'; export * from './src/core/rest'; export * from './src/core/log'; export * from './src/core/news'; export * from './src/core/lessons';
 `);
 const { LEVELS, DIRS } = m;
 /** 화살표 카드를 하나씩 놓는 문제. */
@@ -663,4 +663,28 @@ test('최근 이레는 달이 바뀌어도 이어지고, 소식에는 보여 준
   assert.equal(words, ['하늘의 꼬마 코딩 소식 (3월 2일)', '푼 문제: 2 / 72', '최근 7일: 2일 동안 약 12분 놀고 5번 풀었어요.', '다음 문제: 순서 3', '여러 번 틀린 문제: 순서 2(4번, 풀었어요), 순서 3(3번)'].join('\n'));
   const all = m.newsWords({ ...m.EMPTY, done: LEVELS.map(l => l.id) }, now);
   assert.match(all, /^꼬마 코딩 소식[^]*72 \/ 72[^]*아직 놀지 않았어요[^]*모든 문제를 풀었어요!$/);
+});
+
+test('그림 설명: 단계마다 있고, 시연은 말한 대로 움직인다', () => {
+  for (const { id } of m.STAGES) {
+    const pages = m.LESSONS[id];
+    assert.ok(pages.length >= 2 && pages.length <= 3, id);
+    pages.forEach(({ level, plan, say }, i) => {
+      const { result, uses } = m.execute({ level, ...plan });
+      assert.equal(result.end.kind, id === 'fix' && i === 0 ? 'bump' : 'win', `${id} ${i + 1}장`);
+      assert.equal(plan.times.length, plan.program.length, `${id} ${i + 1}장`);
+      assert.ok(uses.length >= m.lastFrame(result), `${id} ${i + 1}장: 걸음마다 빛날 카드가 있다`);
+      assert.ok(level.rows.every(row => row.length === level.rows[0].length), id);
+      assert.ok(say.length <= 32, `${say}: 두 줄에 들어가야 한다`);
+    });
+  }
+});
+
+test('그림 설명: 처음 만나는 단계에서만 저절로 나온다', () => {
+  assert.equal(m.needsLesson('seq', m.EMPTY), true);
+  assert.equal(m.needsLesson('seq', { ...m.EMPTY, lessons: ['seq'] }), false);
+  assert.equal(m.needsLesson('seq', { ...m.EMPTY, done: ['seq-1'] }), false, '이미 풀던 아이를 막지 않는다');
+  assert.equal(m.needsLesson('loop', { ...m.EMPTY, lessons: ['seq'] }), true);
+  assert.deepEqual(m.parseProgress('{"lessons":["loop","x","seq","seq",3]}').lessons, ['seq', 'loop']);
+  assert.deepEqual(['{"lessons":"seq"}', '{}'].map(raw => m.parseProgress(raw).lessons), [[], []]);
 });
