@@ -236,7 +236,11 @@ function CharacterButton() {
 
   return (
     <>
-      <button type="button" className="round-button avatar" aria-label="캐릭터 바꾸기" onClick={() => { setProblem(''); dialog.current?.showModal(); }}><Character className="size-full" /></button>
+      <button type="button" className="round-button avatar" aria-label="캐릭터 바꾸기" onClick={() => { setProblem(''); dialog.current?.showModal(); }}>
+        <Character className="size-full" />
+        {/* 새로 만든 아이들은 얼굴이 모두 같아서, 여럿이 쓸 때는 지금 누구 차례인지 이름으로 보여 준다. */}
+        {kids.length > 0 && <span className="avatar-name" aria-hidden="true">{kidName(progress)}</span>}
+      </button>
       <dialog ref={dialog} className="picker" aria-labelledby="picker-title" onClick={event => { if (event.target === dialog.current) dialog.current?.close(); }}>
         <div className="grid gap-4 p-5">
           <h2 id="picker-title" className="title text-center">누구랑 할까?</h2>

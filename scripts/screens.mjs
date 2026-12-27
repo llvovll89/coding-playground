@@ -769,6 +769,7 @@ async function check({ name, width, height, touch }, part) {
     // 혼자 쓰면 차례를 고르는 줄이 없다
     await page.goto(`${base}#/`); await mapReady('혼자 쓰는 홈'); await press(button('캐릭터 바꾸기'));
     assert.equal(await page.locator('.kids').count(), 0, '혼자인데 차례를 고르게 함'); await press(button('좋아!'));
+    assert.equal(await page.locator('.avatar-name').count(), 0, '혼자인데 이름표가 붙음');
 
     // 어른 화면에서 아이를 더한다. 빈 이름과 같은 이름은 받지 않는다
     await page.goto(`${base}#/grownup`); await page.getByRole('heading', { name: '함께 쓰는 아이' }).waitFor();
@@ -785,10 +786,12 @@ async function check({ name, width, height, touch }, part) {
 
     // 바다가 하나 풀고, 홈에서 하늘의 차례로 바꾼다. 하늘의 별이 돌아오고 바다의 별은 바다에게 남는다
     await page.goto(`${base}#/play/seq-1`); await learn(); await card('오른쪽'); await press(button('출발')); await says('별을 먹었어');
-    await page.goto(`${base}#/`); await mapReady('바다의 홈'); await press(button('캐릭터 바꾸기'));
+    // 여럿이 쓰면 캐릭터 단추에 지금 차례인 아이의 이름표가 붙는다
+    await page.goto(`${base}#/`); await mapReady('바다의 홈'); assert.equal(await page.locator('.avatar-name').textContent(), '바다'); await fits('이름표가 붙은 홈'); await shot('84-kids-home');
+    await press(button('캐릭터 바꾸기'));
     assert.equal(await page.locator('.kid').count(), 2); await fits('차례 고르기'); await shot('81-kids');
     await press(button('하늘 차례로 바꾸기')); await page.getByRole('link', { name: '순서 3, 별을 모았어요' }).waitFor(); await mapReady('하늘의 홈');
-    assert.equal(await page.locator('dialog[open]').count(), 0, '바꾼 뒤에도 고르는 창이 남음');
+    assert.equal(await page.locator('dialog[open]').count(), 0, '바꾼 뒤에도 고르는 창이 남음'); assert.equal(await page.locator('.avatar-name').textContent(), '하늘');
     const sky = await saved(); assert.deepEqual([sky.name, sky.done.length, sky.hat], ['하늘', 3, 'ribbon']); assert.deepEqual(await others(), [['바다', 1]]);
     assert.deepEqual([sky.slow, sky.muted, sky.unlockAll], [true, true, false], '기기 설정은 따라가고 모든 문제 열기는 아이마다');
     await page.reload(); await page.getByRole('link', { name: '순서 3, 별을 모았어요' }).waitFor();
@@ -814,6 +817,8 @@ async function check({ name, width, height, touch }, part) {
     await fits('네 명인 어른 화면'); await page.screenshot({ path: `output/${name}-82-kids-full.png`, fullPage: true });
     await page.goto(`${base}#/`); await page.locator('.map .here').waitFor(); await press(button('캐릭터 바꾸기'));
     assert.equal(await page.locator('.kid').count(), 4); await fits('네 명 고르기'); await shot('83-kids-four');
+    // 긴 이름도 이름표가 단추 밖으로 나가지 않는다
+    assert.ok(await page.evaluate(() => { const tag = document.querySelector('.avatar-name').getBoundingClientRect(), button = document.querySelector('.avatar').getBoundingClientRect(); return tag.left >= button.left - 1 && tag.right <= button.right + 1; }), '이름표가 단추보다 넓음');
 
     // 저장해 둔 파일을 불러오면 그때의 두 아이로 모두 바뀐다. 묻기 전에는 바뀌지 않는다
     await page.goto(`${base}#/grownup`); await page.getByRole('heading', { name: '기록' }).waitFor();
