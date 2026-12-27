@@ -6,6 +6,7 @@ import { PencilSimpleIcon } from '@phosphor-icons/react/dist/icons/PencilSimple'
 import { PlayIcon } from '@phosphor-icons/react/dist/icons/Play';
 import { RepeatIcon } from '@phosphor-icons/react/dist/icons/Repeat';
 import { StopIcon } from '@phosphor-icons/react/dist/icons/Stop';
+import { useAfterGo } from '../afterGo';
 import { useAfterSteps } from '../afterSteps';
 import { playNote, playSound } from '../audio/sound';
 import { NewHat } from '../components/NewHat';
@@ -58,6 +59,7 @@ export function Puzzle({ level, surprise }: { level: Level; surprise?: { number:
   const dirAt = (index: number) => { const use = run?.uses[index]; return use ? use.dir ?? program[use.card] as Dir | null : null; };
   const stopIndex = run && (run.result.end.kind === 'bump' || run.result.end.kind === 'hole') ? run.result.end.index : null;
   const afterSteps = useAfterSteps(running, state.manual);
+  const { went, tooSoon } = useAfterGo();
   const atStop = stopIndex !== null && frame === stopIndex + 1;
   const bumping = atStop && run?.result.end.kind === 'bump';
   const path = run?.result.path ?? [startOf(level.rows)];
@@ -182,8 +184,8 @@ export function Puzzle({ level, surprise }: { level: Level; surprise?: { number:
                 </button>
               )}
               {running
-                ? <button type="button" className="big-button stop-button" onClick={() => dispatch({ type: 'stop' })}><StopIcon weight="fill" aria-hidden="true" />멈춤</button>
-                : <button type="button" className="big-button go-button" onClick={() => dispatch({ type: 'go' })}><PlayIcon weight="fill" aria-hidden="true" />출발{guide === 'go' && <Finger />}</button>}
+                ? <button type="button" className="big-button stop-button" onClick={event => { if (!tooSoon(event)) dispatch({ type: 'stop' }); }}><StopIcon weight="fill" aria-hidden="true" />멈춤</button>
+                : <button type="button" className="big-button go-button" onClick={event => { went(event); dispatch({ type: 'go' }); }}><PlayIcon weight="fill" aria-hidden="true" />출발{guide === 'go' && <Finger />}</button>}
             </div>
           </>
         )}

@@ -93,6 +93,21 @@ async function check({ name, width, height, touch }, part) {
     const now = await page.evaluate(() => ({ 말: document.querySelector('.say p')?.textContent, 카드: [...document.querySelectorAll('.program .card')].map(el => el.getAttribute('aria-label') ?? el.textContent), 단추: [...document.querySelectorAll('.desk .big-button')].map(el => el.textContent), 주소: location.hash }));
     throw new Error(`"${text}" 대신 ${JSON.stringify(now)}`, { cause: error });
   });
+  /**
+   * '출발'을 누르고, 첫걸음을 간 뒤에야 처리되는 누름을 같은 자리(이제는 '멈춤')에 넣는다. ms는 '출발'부터 그 누름까지 걸린 시간.
+   * 바쁜 기기에서는 빠르게 두 번 누른 둘째 누름이 이렇게 늦게 처리된다. 실제로 기다리면 컴퓨터 속도에 따라 결과가 달라져서 누른 때만 적어 넣는다.
+   */
+  const goThenPress = ms => page.evaluate(ms => new Promise((resolve, reject) => {
+    setTimeout(() => reject(new Error('첫걸음을 가지 않음')), 8000);
+    const first = new MouseEvent('click', { bubbles: true, cancelable: true });
+    new MutationObserver((_, look) => {
+      if (!document.querySelector('.trace')) return;
+      look.disconnect();
+      const second = new MouseEvent('click', { bubbles: true, cancelable: true }); Object.defineProperty(second, 'timeStamp', { value: first.timeStamp + ms });
+      document.querySelector('.desk .stop-button').dispatchEvent(second); resolve();
+    }).observe(document.body, { childList: true, subtree: true });
+    document.querySelector('.desk .go-button').dispatchEvent(first);
+  }), ms);
   /** 다른 탭에서 기록을 바꾼 것처럼 한다. 알리지 않고 저장소만 바꾸면, 앱이 화면을 떠나며 저장할 때 덮어쓴다. */
   const patchSaved = patch => page.evaluate(patch => {
     const key = 'kids-coding:progress-v1', newValue = JSON.stringify({ ...JSON.parse(localStorage.getItem(key)), ...patch });
@@ -322,7 +337,8 @@ async function check({ name, width, height, touch }, part) {
   // 고치기 6: 카드가 여섯 장인 가장 빽빽한 화면
   await page.goto(`${base}#/play/fix-6`); await learn(); await page.getByRole('heading', { name: '고치기 6' }).waitFor();
   await fits('고치기 6', true); await shot('7-fix6');
-  await press(button('출발')); await page.locator('.trace').nth(3).waitFor(); await page.waitForTimeout(450); await shot('7-fix6-run'); await says('아직 별에|여기서 쿵');
+  // 여기서도 늦게 처리된 둘째 누름이 지렁이를 멈추지 않는다
+  await goThenPress(300); await page.locator('.trace').nth(3).waitFor(); await page.waitForTimeout(450); await shot('7-fix6-run'); await says('아직 별에|여기서 쿵');
   await press(page.getByRole('button', { name: '5번째 아래' })); await press(button('빼기'));
   await press(button('출발')); await says('별을 먹었어');
 
@@ -395,6 +411,9 @@ async function check({ name, width, height, touch }, part) {
     await press(button('출발')); await says('먼저 별을');
     await cell(2, 2); await press(button('출발')); await says('별을 지나쳤어');
     await fits('맞혀 보기 틀림', true); await shot('21-guess-missed');
+    // 빠르게 두 번 누른 둘째 누름이 늦게 처리돼도 멈추지 않고, 일부러 누른 멈춤은 멈춘다
+    await page.waitForTimeout(650); await goThenPress(300); await page.getByRole('status').filter({ hasText: '출발!' }).waitFor({ state: 'detached' }); await says('별을 지나쳤어');
+    await page.waitForTimeout(650); await goThenPress(700); await says('지렁이가 어디까지 갈까'); await button('출발').waitFor();
     await cell(2, 3); await button('출발').dblclick(); await says('별을 먹었어');
     await page.getByRole('img', { name: '오늘 1개 풀었어요. 3개를 풀면 도장을 받아요' }).waitFor();
     await fits('맞혀 보기 맞힘', true); await shot('22-guess-won');

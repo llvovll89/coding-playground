@@ -1,6 +1,7 @@
 import { useEffect, useReducer, useState } from 'react';
 import { PlayIcon } from '@phosphor-icons/react/dist/icons/Play';
 import { StopIcon } from '@phosphor-icons/react/dist/icons/Stop';
+import { useAfterGo } from '../afterGo';
 import { useAfterSteps } from '../afterSteps';
 import { playNote, playSound } from '../audio/sound';
 import { Board } from '../components/Board';
@@ -27,6 +28,7 @@ export function Guess({ level }: { level: Level }) {
   const running = phase === 'running';
   const won = phase === 'won';
   const afterSteps = useAfterSteps(running, manual);
+  const { went, tooSoon } = useAfterGo();
 
   useEffect(() => {
     if (!running) return;
@@ -65,8 +67,8 @@ export function Guess({ level }: { level: Level }) {
         />
         <NewHat show={won} />
         {won ? <NextButton id={level.id} />
-          : running ? <div className="flex gap-2"><StepButton manual={manual} onStep={() => dispatch({ type: 'step' })} /><button type="button" className="big-button stop-button" onClick={() => dispatch({ type: 'stop' })}><StopIcon weight="fill" aria-hidden="true" />멈춤</button></div>
-            : <button type="button" className="big-button go-button" onClick={() => dispatch({ type: 'go' })}><PlayIcon weight="fill" aria-hidden="true" />출발</button>}
+          : running ? <div className="flex gap-2"><StepButton manual={manual} onStep={() => dispatch({ type: 'step' })} /><button type="button" className="big-button stop-button" onClick={event => { if (!tooSoon(event)) dispatch({ type: 'stop' }); }}><StopIcon weight="fill" aria-hidden="true" />멈춤</button></div>
+            : <button type="button" className="big-button go-button" onClick={event => { went(event); dispatch({ type: 'go' }); }}><PlayIcon weight="fill" aria-hidden="true" />출발</button>}
       </section>
     </div></main>
   );
