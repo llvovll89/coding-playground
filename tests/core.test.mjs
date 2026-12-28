@@ -4,7 +4,7 @@ import { loadBundle } from './bundle.mjs';
 
 const m = await loadBundle(`
   export * from './src/core/engine'; export * from './src/core/hint'; export * from './src/core/levels';
-  export * from './src/core/puzzle'; export * from './src/core/progress'; export * from './src/core/kids'; export * from './src/core/practice'; export * from './src/core/map'; export * from './src/core/repeat'; export * from './src/core/custom'; export * from './src/core/rules'; export * from './src/core/hats'; export * from './src/core/stamps'; export * from './src/core/guess'; export * from './src/core/mine'; export * from './src/core/daily'; export * from './src/core/backup'; export * from './src/core/turns'; export * from './src/core/colors'; export * from './src/core/rest'; export * from './src/core/log'; export * from './src/core/news'; export * from './src/core/lessons';
+  export * from './src/core/puzzle'; export * from './src/core/progress'; export * from './src/core/kids'; export * from './src/core/practice'; export * from './src/core/map'; export * from './src/core/repeat'; export * from './src/core/custom'; export * from './src/core/rules'; export * from './src/core/hats'; export * from './src/core/stamps'; export * from './src/core/guess'; export * from './src/core/mine'; export * from './src/core/daily'; export * from './src/core/backup'; export * from './src/core/turns'; export * from './src/core/colors'; export * from './src/core/rest'; export * from './src/core/log'; export * from './src/core/news'; export * from './src/core/lessons'; export * from './src/core/surprise';
 `);
 const { LEVELS, DIRS } = m;
 /** 화살표 카드를 하나씩 놓는 문제. */
@@ -359,6 +359,49 @@ test('깜짝 문제는 언제나 풀 수 있고, 갈수록 멀어진다', () => 
   }
   assert.ok(seen.size > 300, `${seen.size}`);
   assert.deepEqual(m.surpriseMap(1, () => 0), m.BLANK_MAP, '못 찾으면 기본 길');
+});
+
+test('깜짝 문제는 다 푼 단계의 카드만 섞는다', () => {
+  const after = (...stages) => ({ ...m.EMPTY, unlockAll: true, done: LEVELS.filter(l => stages.includes(l.stage)).map(l => l.id) });
+  const kinds = progress => [...new Set(Array.from({ length: 12 }, (_, i) => m.mixFor(i + 1, progress).mix))];
+  assert.deepEqual(kinds(after()), [null], '모든 문제 열기만으로는 섞지 않는다');
+  assert.deepEqual(kinds({ ...m.EMPTY, done: ['loop-1', 'turn-1'] }), [null]);
+  assert.deepEqual(kinds(after('loop')), ['loop', null]);
+  assert.deepEqual(kinds(after('loop', 'turn', 'spin')), ['loop', 'turn', 'spin', null]);
+  // 화살표 길끼리 한 바퀴씩 세어서, 배경 여섯 가지가 빠짐없이 돌아온다
+  for (const progress of [after(), after('loop'), after('loop', 'turn', 'spin')]) {
+    const rounds = Array.from({ length: 60 }, (_, i) => m.mixFor(i + 1, progress)).filter(({ mix }) => !mix).map(({ round }) => round % 6);
+    assert.equal(new Set(rounds).size, 6);
+  }
+});
+
+test('섞인 깜짝 문제는 언제나 풀 수 있고, 배운 카드를 써야만 풀린다', () => {
+  let seed = 11;
+  const random = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
+  for (const mix of m.MIXES) {
+    const seen = new Set();
+    for (let number = 1; number <= 60; number++) {
+      const level = m.mixedLevel(mix, number, random);
+      assert.ok(level && m.readMap(level.id.slice(level.id.indexOf('my-'))), mix);
+      seen.add(level.rows.join());
+      // 보여 주는 답으로 정말 풀리고, 카드 한 장으로는 못 간다
+      const answer = m.answerOf(level);
+      assert.equal(m.execute({ level, ...answer }).result.end.kind, 'win', level.id);
+      assert.ok(answer.program.length <= level.slots && level.slots <= m.MAX_SLOTS);
+      if (mix !== 'turn') assert.ok(m.solutions(level).every(plan => plan.loops > 1 || plan.times.some(n => n > 1)), level.id);
+      if (mix !== 'loop') assert.ok((mix === 'turn' ? m.turnAnswers(level) : m.solutions(level).map(plan => plan.program)).every(program => program.some(card => card !== 'go')), level.id);
+      // 틀린 카드에서 시작해도 힌트만 따라가면 풀린다
+      let state = finish(play(m.initPuzzle(level), ...cards(mix === 'loop' ? 'up' : 'go')));
+      state = finish(state);
+      for (let i = 0; state.phase !== 'won'; i++) {
+        assert.ok(i < 30 && state.hint, level.id);
+        const { kind, need } = state.hint;
+        state = finish(m.puzzleReducer({ ...state, selected: kind === 'add' ? null : state.hint.index }, need ? { type: 'card', dir: need } : { type: kind === 'more' ? 'again' : 'remove' }));
+      }
+    }
+    assert.ok(seen.size > 55, `${mix} ${seen.size}`);
+    assert.equal(m.mixedLevel(mix, 1, () => 0), null, '못 만들면 화살표 길을 낸다');
+  }
 });
 
 test('모자는 문제만 풀어도 모두 모인다', () => {

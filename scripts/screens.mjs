@@ -390,6 +390,27 @@ async function check({ name, width, height, touch }, part) {
     await page.waitForFunction(`(${surprises})() >= 2`).catch(() => {});
     assert.equal(await page.evaluate(surprises), 2, '깜짝 문제 수');
 
+    // 다 푼 단계의 카드도 섞여 나온다. 네 번 틀려서 답을 본 다음 그대로 따라 푼다
+    const before = await page.evaluate(() => { const { done, surprises } = JSON.parse(localStorage.getItem('kids-coding:progress-v1')); return { done, surprises }; });
+    // 홈이 그려지기 전에 돌아오면 깜짝 문제가 새로 시작되지 않는다
+    await patchSaved({ done: LEVEL_IDS, surprises: 4 }); await page.goto(`${base}#/`); await mapReady('깜짝 문제로 가는 홈'); await page.goto(`${base}#/surprise`);
+    for (const [number, first] of [[5, '위'], [6, '앞으로'], [7, '앞으로']]) {
+      await page.getByRole('heading', { name: `깜짝 문제 ${number}`, exact: true }).waitFor(); await fits(`섞인 깜짝 문제 ${number}`, true); await shot(`18-surprise-mix${number}`);
+      await card(first);
+      for (const hint of ['하나씩', '반짝이는|되풀이', '반짝이는|또!|너무', '전구']) {
+        await page.evaluate(() => { window.ran = false; new MutationObserver((_, look) => { if (document.querySelector('.step-button')) { window.ran = true; look.disconnect(); } }).observe(document.body, { childList: true, subtree: true }); });
+        await press(button('출발')); await page.waitForFunction(() => window.ran); await button('출발').waitFor(); await page.locator('.say', { hasText: new RegExp(hint) }).waitFor();
+      }
+      await page.waitForTimeout(650); await press(button('푸는 법 보기')); await says('내가 해 볼게');
+      const answer = await page.evaluate(() => ({ cards: [...document.querySelectorAll('.program .card')].map(el => el.getAttribute('aria-label')), loops: Number(document.querySelector('.loop-tail')?.getAttribute('aria-label').match(/\d+/)[0] ?? 1) }));
+      await fits(`섞인 깜짝 문제 ${number} 보여 주기`, true); await says('네 차례야');
+      for (const label of answer.cards) { const [, name, times] = label.match(/번째 (.+?)(?: (\d)번)?(?:,.*)?$/); await card(name); for (let i = 1; i < Number(times ?? 1); i++) await press(button('또!')); }
+      for (let i = 1; i < answer.loops; i++) await press(button('또!'));
+      await press(button('출발')); await says('별을 먹었어'); await fits(`섞인 깜짝 문제 ${number} 성공`, true); await shot(`18-surprise-mix${number}-won`);
+      if (number < 7) await press(button('또 다른 길'));
+    }
+    await patchSaved(before);
+
     // 모자: 별이 모자라면 잠겨 있고, 모은 만큼만 쓸 수 있다
     await patchSaved({ done: ['seq-1', 'seq-2', 'seq-3'] });
     await page.goto(`${base}#/play/seq-4`); await page.reload();
