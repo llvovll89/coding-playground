@@ -177,10 +177,23 @@ async function check({ name, width, height, touch }, part) {
   });
 
   /** 화면마다 여러 갈래를 따로 열어 동시에 돌린다. 저장소가 달라서 서로 영향을 주지 않는다. */
-  await { lessons, basic, advanced, rules, reading, cards, together, daily, graduate, rest, kids, offline, oldDevice }[part]();
+  await { lessons, basic, advanced, rules, reading, cards, together, daily, graduate, rest, kids, offline, oldDevice }[part]().catch(async error => { error.stack += `\n실패한 때: ${await scene()}`; throw error; });
   assert.deepEqual(errors, []);
   assert.deepEqual([...hard], [], '누르기 어려운 단추');
   await context.close();
+
+  /** 실패한 때의 모습. 그린 횟수가 0에 가까우면 앱이 틀린 것이 아니라 컴퓨터가 바빠 브라우저가 멈춘 것이다. */
+  async function scene() {
+    const look = page.evaluate(() => new Promise(done => {
+      let frames = 0;
+      const count = () => { frames++; requestAnimationFrame(count); };
+      requestAnimationFrame(count);
+      setTimeout(() => done(JSON.stringify({ 주소: location.hash, 말: document.querySelector('.say p')?.textContent, '1초에 그린 횟수': frames })), 1000);
+    })).catch(error => error.message);
+    const told = await Promise.race([look, new Promise(done => { setTimeout(() => done('화면이 5초 동안 대답하지 않음'), 5000); })]);
+    const saved = await shot(`fail-${part}`).then(() => `output/${name}-fail-${part}.png`, () => '화면을 찍지 못함');
+    return `${told} ${saved}`;
+  }
 
   /** 처음 만나는 단계에서 저절로 나오는 그림 설명을 끝까지 넘긴다. */
   async function learn() {
