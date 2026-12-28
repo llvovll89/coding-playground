@@ -2,8 +2,8 @@
 export type Dir = 'up' | 'down' | 'left' | 'right';
 /** null은 고치기 문제에서 비워 둔 칸이다. */
 export type Program = readonly (Dir | null)[];
-/** 돌기 문제의 카드. 보는 쪽으로 한 칸 가거나, 제자리에서 왼쪽·오른쪽으로 돈다. */
-export type Turn = 'go' | 'turnL' | 'turnR';
+/** 돌기 문제의 카드. 보는 쪽으로 한 칸 가거나, 제자리에서 왼쪽·오른쪽으로 돈다. if가 붙은 카드는 앞이 막혔을 때만 돌고, 아니면 그냥 지나간다. */
+export type Turn = 'go' | 'turnL' | 'turnR' | 'ifL' | 'ifR';
 /** me는 다른 카드를 묶어 둔 '내 카드'다. 내 카드 문제에서만 나오고, 실행하기 전에 펼친다. */
 export type Card = Dir | 'me' | Turn;
 export type Cards = readonly (Card | null)[];
@@ -12,7 +12,7 @@ export interface Pos { r: number; c: number }
 /** 놓을 수 있는 카드 수. 휴대폰 한 줄에 들어가도록 6장을 넘기지 않는다. */
 export const MAX_SLOTS = 6;
 export const DIRS: readonly Dir[] = ['up', 'down', 'left', 'right'];
-export const DIR_NAME: Record<Card, string> = { me: '내 카드', go: '앞으로', turnL: '왼쪽 돌기', turnR: '오른쪽 돌기', up: '위', down: '아래', left: '왼쪽', right: '오른쪽' };
+export const DIR_NAME: Record<Card, string> = { me: '내 카드', go: '앞으로', turnL: '왼쪽 돌기', turnR: '오른쪽 돌기', ifL: '막히면 왼쪽', ifR: '막히면 오른쪽', up: '위', down: '아래', left: '왼쪽', right: '오른쪽' };
 const DELTA: Record<Dir, Pos> = { up: { r: -1, c: 0 }, down: { r: 1, c: 0 }, left: { r: 0, c: -1 }, right: { r: 0, c: 1 } };
 
 /** 지도 한 줄이 문자열 하나다. S 출발, * 별, . 길, # 덤불 */
@@ -45,6 +45,8 @@ export type RunEnd =
   | { kind: 'win' }
   /** 카드를 다 썼는데 별에 못 갔다. */
   | { kind: 'short' }
+  /** 별까지 되풀이하는데, 별에 못 닿고 같은 길만 맴돈다. */
+  | { kind: 'round' }
   /** index번째 카드에서 부딪혔거나, 그 칸이 비어 있다. */
   | { kind: 'bump' | 'hole'; index: number };
 

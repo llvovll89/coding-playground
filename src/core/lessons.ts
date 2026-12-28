@@ -15,7 +15,7 @@ export interface LessonPage {
 const U: Dir = 'up', D: Dir = 'down', R: Dir = 'right', L: Dir = 'left';
 const ME: Card = 'me';
 
-type Extra = Partial<Pick<Level, 'repeat' | 'rules' | 'mine' | 'face'>> & { times?: number[]; loops?: number; hideStar?: boolean };
+type Extra = Partial<Pick<Level, 'repeat' | 'rules' | 'mine' | 'face' | 'until' | 'sense'>> & { times?: number[]; loops?: number; hideStar?: boolean };
 function page(stage: Stage, say: string, rows: string[], program: Cards, { times, loops = 1, hideStar, ...level }: Extra = {}): LessonPage {
   return { say, hideStar, level: { id: `${stage}-lesson`, stage, rows, slots: program.length, say, ...level }, plan: { program, times: times ?? program.map(() => 1), loops } };
 }
@@ -62,6 +62,14 @@ export const LESSONS: Record<Stage, readonly LessonPage[]> = {
   spin: [
     page('spin', '앞으로 가고 돌고, 또 가고 돌고. 똑같지?', ['S.', '*.'], ['go', 'turnR', 'go', 'turnR', 'go'], { face: 'right' }),
     page('spin', '두 장을 되풀이하면 빙글빙글 돌아!', ['S.', '*.'], ['go', 'turnR'], { face: 'right', repeat: 'all', loops: 3 }),
+  ],
+  until: [
+    page('until', '몇 번인지 안 세어도 돼. 별에 닿으면 저절로 멈춰!', ['S....*'], ['go'], { face: 'right', until: true }),
+    page('until', '묶음을 놓으면 별에 닿을 때까지 또 하고 또 해.', ['S.#', '#..', '##*'], ['go', 'turnR', 'go', 'turnL'], { face: 'right', until: true }),
+  ],
+  sense: [
+    page('sense', '길이 있으면 쭉 가고, 앞이 막히면 그때 돌아!', ['S..', '##.', '##*'], ['go', 'ifR'], { face: 'right', until: true, sense: true }),
+    page('sense', '카드 한 장을 안 바꿔도 긴 길을 갈 수 있어.', ['S...', '###.', '*...'], ['go', 'ifR'], { face: 'right', until: true, sense: true }),
   ],
 };
 

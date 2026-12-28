@@ -48,6 +48,15 @@ export function Hat({ id }: { id: HatId }) {
       <path d="M40-1L66 18H14z" fill="#fff6d6" /><path d="M40-1L31 18H14zM40-1l9 19H31z" fill="#e8383f" /><path d="M40-1l9 19H31z" fill="#fff6d6" /><path d="M40-1l26 19H49z" fill="#e8383f" />
       <path d="M12 17h56v5a7 7 0 0 1-14 0 7 7 0 0 1-14 0 7 7 0 0 1-14 0 7 7 0 0 1-14 0z" fill="#ffd23f" stroke="#d98a00" strokeWidth="1.5" /><circle cx="40" cy="0" r="4" fill="#5bb8f7" />
     </g>;
+    case 'cupcake': return <>
+      <path d="M24 16h32l-4 12q-12 4-24 0z" fill="#e8a04c" /><path d="M31 17l2 11M40 17v12M49 17l-2 11" stroke="#b8742a" strokeWidth="2" strokeLinecap="round" />
+      <path d="M20 18a6 6 0 0 1 5-9 8 8 0 0 1 9-5 8 8 0 0 1 14 1 7 7 0 0 1 8 5 5.500 5.500 0 0 1 3 8q-19 5-39 0z" fill="#ffb3dc" stroke="#e07fb5" strokeWidth="1.5" />
+      <path d="M30 12l3 2M42 10l3-2M50 14l2 2M37 16l3 0" stroke="#fff" strokeWidth="2.200" strokeLinecap="round" /><circle cx="40" cy="4" r="4" fill="#e8383f" />
+    </>;
+    case 'saturn': return <>
+      <path d="M24 24a16 18 0 0 1 32 0q-16 5-32 0z" fill="#ffb84d" /><path d="M26 16q14 5 28 0M31 10q9 3 18 0" fill="none" stroke="#d98a2b" strokeWidth="3" strokeLinecap="round" />
+      <ellipse cx="40" cy="23" rx="29" ry="6" fill="none" stroke="#7657c2" strokeWidth="4.500" /><path d="M25 17a16 18 0 0 1 30 0q-15 5-30 0z" fill="#ffb84d" /><path d="M31 11q9 3 18 0" fill="none" stroke="#d98a2b" strokeWidth="3" strokeLinecap="round" />
+    </>;
     case 'space': return <>
       <path d="M29 20L22 7M51 20l7-13" stroke="#cfd6ff" strokeWidth="4" strokeLinecap="round" /><circle cx="21" cy="6" r="5.5" fill="#5fd3d6" /><circle cx="59" cy="6" r="5.5" fill="#5fd3d6" />
       <path d="M17 27q23-16 46 0l-2 5q-21-11-42 0z" fill="#8d97e6" />

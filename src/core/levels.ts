@@ -3,8 +3,8 @@ import type { Dir, MapRows, Program } from './engine';
 import type { Mine } from './mine';
 import type { Flower } from './rules';
 
-export type Stage = 'seq' | 'guess' | 'apple' | 'fix' | 'loop' | 'draw' | 'rule' | 'card' | 'turn' | 'spin';
-/** 배우는 순서. opens는 앞 단계의 별을 몇 개 모아야 열리는지다. */
+export type Stage = 'seq' | 'guess' | 'apple' | 'fix' | 'loop' | 'draw' | 'rule' | 'card' | 'turn' | 'spin' | 'until' | 'sense';
+/** 배우는 순서. 새 단계는 언제나 맨 뒤에 더한다(progress.ts의 total). opens는 앞 단계의 별을 몇 개 모아야 열리는지다. */
 export const STAGES: readonly { id: Stage; name: string; opens: { after: Stage; stars: number } | null }[] = [
   { id: 'seq', name: '순서', opens: null },
   { id: 'guess', name: '맞혀 보기', opens: { after: 'seq', stars: 3 } },
@@ -16,6 +16,8 @@ export const STAGES: readonly { id: Stage; name: string; opens: { after: Stage; 
   { id: 'card', name: '내 카드', opens: { after: 'loop', stars: 6 } },
   { id: 'turn', name: '돌기', opens: { after: 'card', stars: 4 } },
   { id: 'spin', name: '빙글빙글', opens: { after: 'turn', stars: 4 } },
+  { id: 'until', name: '끝까지', opens: { after: 'spin', stars: 4 } },
+  { id: 'sense', name: '길 찾기', opens: { after: 'until', stars: 4 } },
 ];
 export const stageOf = (id: Stage) => STAGES.find(stage => stage.id === id)!;
 
@@ -35,6 +37,10 @@ export interface Level {
   mine?: Mine;
   /** 돌기 문제에서 지렁이가 처음에 보는 쪽. 빙글빙글 문제에는 repeat: 'all'도 함께 적는다. */
   face?: Dir;
+  /** 놓은 카드를 별에 닿을 때까지 되풀이한다. face도 함께 적는다. */
+  until?: boolean;
+  /** 돌기 카드 대신 '막히면' 카드를 쓴다. */
+  sense?: boolean;
   /** 고치기와 맞혀 보기 문제에서 미리 놓아 둔 카드. */
   given?: Program;
   /** 고치기 문제에서 무엇이 잘못됐는지. 테스트가 힌트와 맞는지 확인한다. */
@@ -138,6 +144,24 @@ export const LEVELS: readonly Level[] = [
   { id: 'spin-6', stage: 'spin', repeat: 'all', face: 'up', slots: 3, rows: ['..S', '.##', '..*'], say: '지렁이가 위를 봐. 무엇부터 해야 할까?' },
   { id: 'spin-7', stage: 'spin', repeat: 'all', face: 'right', slots: 4, rows: ['S.##', '#..#', '##.*'], say: '계단이야. 이쪽으로 돌고, 저쪽으로 돌고!' },
   { id: 'spin-8', stage: 'spin', repeat: 'all', face: 'right', slots: 4, rows: ['S..a', '*##.', '.##.', 'a..a'], say: '마지막이야! 커다란 네모를 빙글 돌아 보자.', cheer: '우아, 커다란 네모를 한 바퀴 돌았어!' },
+
+  { id: 'until-1', stage: 'until', until: true, face: 'right', slots: 1, rows: ['#######', 'S.....*', '#######'], say: '안 세어도 돼. 별에 닿을 때까지 저절로 되풀이해!' },
+  { id: 'until-2', stage: 'until', until: true, face: 'right', slots: 4, rows: ['S.###', '#..##', '##..#', '###..', '####*'], say: '긴 계단이야. 계단 한 칸만 카드로 만들어 봐!' },
+  { id: 'until-3', stage: 'until', until: true, face: 'up', slots: 4, rows: ['####*', '###..', '##..#', '#..##', 'S.###'], say: '지렁이가 위를 봐. 올라가는 계단은 무엇부터 할까?' },
+  { id: 'until-4', stage: 'until', until: true, face: 'right', slots: 3, rows: ['.S.', '.#.', '*..'], say: '길 가운데에서 출발해. 어디에서 돌아야 할까?' },
+  { id: 'until-5', stage: 'until', until: true, face: 'up', slots: 3, rows: ['S.a', '.#.', 'a.*'], say: '별이 자고 있으면 지나쳐서 한 바퀴 더! 사과를 모두 먹자.' },
+  { id: 'until-6', stage: 'until', until: true, face: 'right', slots: 4, rows: ['..S.', '.##.', '.##.', '.*..'], say: '커다란 네모야. 모퉁이까지 몇 칸인지 잘 봐.' },
+  { id: 'until-7', stage: 'until', until: true, face: 'left', slots: 4, rows: ['.S..', '.##*', '.##.', '....'], say: '이번에는 거꾸로 돌아. 어느 쪽으로 돌까?' },
+  { id: 'until-8', stage: 'until', until: true, face: 'right', slots: 4, rows: ['aS.a', '.##.', '.##.', 'a.*a'], say: '마지막이야! 사과를 다 먹을 때까지 돌아 보자.', cheer: '우아, 끝까지 돌아서 별을 먹었어!' },
+
+  { id: 'sense-1', stage: 'sense', until: true, sense: true, face: 'right', slots: 2, rows: ['S....', '####.', '####.', '####*'], say: '‘막히면’ 카드는 앞이 막혔을 때만 돌아!' },
+  { id: 'sense-2', stage: 'sense', until: true, sense: true, face: 'up', slots: 2, rows: ['....', '*##.', '###.', '###S'], say: '이번에는 모퉁이에서 어느 쪽으로 돌까?' },
+  { id: 'sense-3', stage: 'sense', until: true, sense: true, face: 'up', slots: 2, rows: ['S...', '###.', '*...'], say: '처음부터 앞이 막혔어! 무엇부터 해야 할까?' },
+  { id: 'sense-4', stage: 'sense', until: true, sense: true, face: 'right', slots: 2, rows: ['S....', '####.', '..*#.', '.###.', '.....'], say: '긴 달팽이 길이야. 카드 두 장으로 끝까지 갈 수 있을까?', cheer: '우아, 두 장으로 달팽이 길을 다 갔어!' },
+  { id: 'sense-5', stage: 'sense', until: true, sense: true, face: 'down', slots: 2, rows: ['.....', '.###.', '.#*..', '.####', '....S'], say: '달팽이 길이 뒤집혔어. 지렁이가 보는 쪽을 잘 봐!' },
+  { id: 'sense-6', stage: 'sense', until: true, sense: true, face: 'right', slots: 3, rows: ['#####', '*.S.a', '#####'], say: '사과 뒤는 막다른 길! 몇 번 돌면 뒤로 갈까?' },
+  { id: 'sense-7', stage: 'sense', until: true, sense: true, face: 'right', slots: 4, rows: ['S..##', '##.##', '##...', '####.', '*....'], say: '이쪽저쪽으로 꺾여. 한쪽이 막히면 다른 쪽도 보자!' },
+  { id: 'sense-8', stage: 'sense', until: true, sense: true, face: 'down', slots: 4, rows: ['S#...', '.#.#.', '...#.', '####.', '*..a.'], say: '마지막 미로야! 길을 스스로 찾는 지렁이를 만들어 보자.', cheer: '우아, 지렁이가 스스로 길을 찾았어!' },
 ];
 
 /** 화면에 보이는 이름. 예: 순서 3 */

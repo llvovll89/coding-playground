@@ -15,6 +15,8 @@ export interface Use {
   main?: number; inside?: number; dir?: Dir | null;
   /** 돌기 문제에서만: 이 걸음 뒤에 보는 각도, 제자리에서 돌기만 했는지. */
   angle?: number; turned?: boolean;
+  /** 길 찾기 문제에서만: 앞이 막히지 않아서 아무것도 하지 않고 지나간 카드. */
+  passed?: boolean;
 }
 
 export function unroll({ program, times, loops }: Plan): Use[] {

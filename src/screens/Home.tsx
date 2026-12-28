@@ -59,6 +59,8 @@ const ROWS: Record<Stage, { wide: number[]; narrow: number[] }> = {
   card: { wide: [4, 4], narrow: [3, 3, 2] },
   turn: { wide: [4, 4], narrow: [3, 3, 2] },
   spin: { wide: [4, 4], narrow: [3, 3, 2] },
+  until: { wide: [4, 4], narrow: [3, 3, 2] },
+  sense: { wide: [4, 4], narrow: [3, 3, 2] },
 };
 
 export function Home() {
@@ -106,7 +108,7 @@ function JourneyMap({ input }: { input: InputKind }) {
         <path className="road-rings" d={body} />
       </svg>
 
-      <header className="map-header world-fair">
+      <header className="map-header world-space">
         <h1 className="logo mr-auto">꼬마 코딩</h1>
         <StarCount value={all.filter(item => progress.done.includes(item.id)).length} max={all.length} />
         <StampBook />
@@ -172,7 +174,7 @@ function ChooseInput() {
 }
 
 function Band({ world, top, bottom }: { world: World; top: number; bottom: number }) {
-  return <div className={`band world-${world}`} style={{ top: `${top}%`, height: `${bottom - top}%` }}>{world !== 'fair' && <Hills world={world} />}</div>;
+  return <div className={`band world-${world}`} style={{ top: `${top}%`, height: `${bottom - top}%` }}>{world !== 'space' && <Hills world={world} />}</div>;
 }
 
 function Sign({ world, name, band, children }: { world: World; name: string; band: MapLayout['bands'][number]; children?: ReactNode }) {

@@ -1,4 +1,4 @@
-import { applesLeft, lastFrame, runProgram, startOf, type Cards, type Card, type Program, type RunResult } from './engine';
+import { applesLeft, lastFrame, runProgram, same, startOf, type Cards, type Card, type Program, type RunResult } from './engine';
 import { findHint, shortest, type Hint } from './hint';
 import type { Level } from './levels';
 import { findMineHint, mineAnswers, runMine } from './mine';
@@ -40,6 +40,8 @@ const WHAT_HAPPENED = {
   hole: '앗, 여기 카드가 없어.',
   short: '아직 별에 못 갔어.',
   apple: '사과가 아직 남아 있어.',
+  round: '같은 길만 빙빙 돌고 있어.',
+  still: '제자리에만 있어.',
 } as const;
 
 /** 처음엔 스스로 찾게 두고, 2번째는 자리, 3번째는 필요한 카드까지 알려 준다. */
@@ -50,6 +52,7 @@ function hintWords(hint: Hint, showCard: boolean): string {
     return hint.index === null ? '몇 번 되풀이하면 될까?' : '반짝이는 카드는 몇 번 가야 할까?';
   }
   if (hint.kind === 'less') return showCard ? '너무 많이 갔어. 빼기를 눌러서 줄여 봐.' : '반짝이는 카드는 몇 번 가야 할까?';
+  if (showCard && (hint.need === 'ifL' || hint.need === 'ifR')) return '반짝이는 ‘막히면’ 카드를 눌러 봐.';
   if (showCard) return hint.need === 'me' ? '반짝이는 내 카드를 눌러 봐.' : hint.need === 'turnL' || hint.need === 'turnR' ? '반짝이는 돌기 카드를 눌러 봐.' : '반짝이는 화살표를 눌러 봐.';
   if (hint.kind === 'replace') return '반짝이는 카드를 바꿔 보자.';
   return '반짝이는 칸에 카드를 넣어 보자.';
@@ -73,7 +76,8 @@ const yourTurn = ({ level, turn }: PuzzleState): PuzzleState => ({ ...initPuzzle
 function settle(state: PuzzleState, result: RunResult): PuzzleState {
   if (state.demo) return yourTurn(state);
   if (result.end.kind === 'win') return { ...state, phase: 'won', hint: null, say: state.level.cheer ?? '냠냠! 별을 먹었어!' };
-  const what = result.end.kind === 'short' && applesLeft(state.level.rows, result.path).length ? 'apple' : result.end.kind;
+  const [start, ...rest] = result.path;
+  const what = result.end.kind === 'round' && rest.every(at => same(at, start)) ? 'still' : result.end.kind === 'short' && applesLeft(state.level.rows, result.path).length ? 'apple' : result.end.kind;
   const arrows = state.program as Program; // me는 내 카드 문제에만 있다
   const fails = state.fails + 1;
   const hint = fails < 2 ? null : state.level.mine ? findMineHint(state.level, state.program) : state.level.repeat ? findRepeatHint(state.level, state) : state.level.face ? findTurnHint(state.level, state.program) : state.level.rules ? findRuleHint(state.level, arrows) : findHint(state.level.rows, state.level.slots, arrows);
@@ -94,6 +98,13 @@ export const execute = (state: Plan & { level: Level }) => (state.level.mine ? r
 
 /** 한 칸씩 볼 때의 말. 카드와 걸음을 짝지어 보게 한다. */
 export const STEP_WORDS = '한 칸씩 가 보자. 빛나는 카드를 잘 봐!';
+/** '막히면' 카드는 지나가면 아무 일도 없어 보인다. 한 칸씩 볼 때는 왜 그런지 말해 준다. */
+export const PASS_WORDS = '길이 있네? 그냥 지나가!';
+export const BLOCKED_WORDS = '앞이 막혔어! 돌자.';
+function stepWords({ level, program, run }: PuzzleState): string {
+  const use = level.sense ? run?.uses[run.frame - 1] : undefined;
+  return !use || program[use.card] === 'go' ? STEP_WORDS : use.passed ? PASS_WORDS : BLOCKED_WORDS;
+}
 export const TRY_AGAIN = '좋아! 다시 출발해 보자.';
 
 /** 카드를 고치면 지렁이는 출발 자리로 돌아가고, 힌트와 지난 안내도 사라진다. */
@@ -114,7 +125,8 @@ export function puzzleReducer(state: PuzzleState, action: PuzzleAction): PuzzleS
   if (action.type === 'step') {
     // 멈춤과 같은 까닭으로 첫걸음 전에는 받지 않는다.
     if (phase !== 'running' || !state.run?.frame) return state;
-    return puzzleReducer({ ...state, manual: true, say: STEP_WORDS }, { type: 'tick' });
+    const next = puzzleReducer({ ...state, manual: true }, { type: 'tick' });
+    return next.phase === 'running' ? { ...next, say: stepWords(next) } : next;
   }
   if (action.type === 'tick') {
     if (phase !== 'running' || !state.run) return state;

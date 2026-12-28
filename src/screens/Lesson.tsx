@@ -8,7 +8,7 @@ import { ProgramRow } from '../components/ProgramRow';
 import { lastFrame, type Dir, type Program } from '../core/engine';
 import { LESSONS } from '../core/lessons';
 import { stageOf, type Stage } from '../core/levels';
-import { FIRST_STEP_MS, pace, STEP_MS } from '../core/pace';
+import { FIRST_STEP_MS, pace, PASS_MS, STEP_MS } from '../core/pace';
 import { useProgress } from '../core/progress';
 import { execute } from '../core/puzzle';
 import { facing, startAngle } from '../core/turns';
@@ -28,12 +28,13 @@ export function Lesson({ stage, onDone }: { stage: Stage; onDone: () => void }) 
   const { result, uses } = execute({ level, ...plan });
   const { path, end } = result;
   const last = lastFrame(result);
+  const passed = frame > 0 && !!uses[frame - 1]?.passed;
 
   useEffect(() => {
     if (frame === last && CALM.matches) return;
-    const timer = setTimeout(() => setAt(at => ({ ...at, frame: frame === last ? 0 : frame + 1 })), pace(frame === last ? HOLD_MS : frame === 0 ? FIRST_STEP_MS * 2 : STEP_MS, slow));
+    const timer = setTimeout(() => setAt(at => ({ ...at, frame: frame === last ? 0 : frame + 1 })), pace(frame === last ? HOLD_MS : frame === 0 ? FIRST_STEP_MS * 2 : passed ? PASS_MS : STEP_MS, slow));
     return () => clearTimeout(timer);
-  }, [index, frame, last, slow]);
+  }, [index, frame, last, passed, slow]);
 
   // 앞 문제의 '다음'을 두 번 누르면 둘째 누름이 여기에 닿는다.
   const [openedAt] = useState(() => performance.now());
@@ -69,7 +70,7 @@ export function Lesson({ stage, onDone }: { stage: Stage; onDone: () => void }) 
       <section className="desk">
         <SayBar text={say} cards={!face} />
         <ProgramRow
-          plan={plan} repeat={level.repeat} rules={level.rules} slots={level.slots} label="지렁이가 보여 주는 카드" disabled selected={null} hinted={null}
+          plan={plan} repeat={level.repeat} until={level.until} rules={level.rules} slots={level.slots} label="지렁이가 보여 주는 카드" disabled selected={null} hinted={null}
           inside={level.mine && { cards: level.mine.cards as Program, slots: level.mine.cards.length }}
           active={bumped || won ? null : use} stopped={bumped ? use : null} mood={mood} onSlot={() => {}} onUnloop={() => {}}
         />

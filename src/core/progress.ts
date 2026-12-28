@@ -42,6 +42,8 @@ export interface Progress extends Stamps {
   awards: Readonly<Partial<Record<AwardId, string>>>;
   /** 졸업할 때 푼 문제의 수. 아직이면 0. 나중에 문제가 늘어도 졸업장은 이 수로 남는다. */
   graduated: number;
+  /** 이 기록을 저장한 앱에 있던 문제의 수. 새 단계가 생기기 전에 다 푼 아이를 알아본다. */
+  total: number;
   /** 날마다 논 시간과 푼 수. 최근 것만 남긴다. */
   log: readonly DayLog[];
   /** 오늘의 놀이. 날이 바뀌면 새로 고른다. */
@@ -51,16 +53,20 @@ export interface Progress extends Stamps {
 export type AwardId = Stage | 'all';
 export const NAME_MAX = 10;
 
-export const EMPTY: Progress = { input: null, done: [], unlockAll: false, muted: false, noRead: false, slow: false, restAfter: 15, photo: null, maps: [], surprises: 0, hat: 'sprout', color: 'pink', fails: {}, name: '', lessons: [], awards: {}, graduated: 0, log: [], plan: null, day: '', solved: 0, stamps: [] };
+export const EMPTY: Progress = { input: null, done: [], unlockAll: false, muted: false, noRead: false, slow: false, restAfter: 15, photo: null, maps: [], surprises: 0, hat: 'sprout', color: 'pink', fails: {}, name: '', lessons: [], awards: {}, graduated: 0, total: LEVELS.length, log: [], plan: null, day: '', solved: 0, stamps: [] };
 export const PROGRESS_KEY = storageKey('progress-v1');
 /** 순서 별을 이만큼 모으면 길을 만들고 깜짝 문제를 풀 수 있다. */
 export const MAKE_OPENS_AFTER = 5;
 const KNOWN = new Set([...LEVELS, ...PRACTICES].map(item => item.id));
 
-/** graduated가 없던 옛 기록. 빙글빙글이 생기기 전의 문제를 다 풀었으면, 졸업장을 아직 안 열어 봤어도 졸업한 것이다. */
-function oldGraduate(done: unknown): number {
-  const before = LEVELS.filter(level => level.stage !== 'spin');
-  return Array.isArray(done) && before.every(level => done.includes(level.id)) ? before.length : 0;
+/** total이 없던 옛 기록이 저장될 때의 문제 수. 빙글빙글이 생긴 판부터는 graduated가 있다. */
+const BEFORE_SPIN = 72, WITH_SPIN = 80;
+/** 졸업할 때 푼 문제의 수. 저장할 때 있던 문제를 다 풀었으면, 졸업장을 아직 안 열어 봤어도 졸업한 것이다. 새 단계는 맨 뒤에만 더하므로 앞에서부터 세면 된다. */
+function readGraduated({ graduated, total, done, awards }: Record<string, unknown>): number {
+  const saved = Number.isSafeInteger(graduated) && (graduated as number) >= 0 ? (graduated as number) : null;
+  if (saved && (awards as Record<string, unknown> | undefined)?.all) return saved;
+  const before = LEVELS.slice(0, Number.isSafeInteger(total) && (total as number) > 0 ? (total as number) : saved === null ? BEFORE_SPIN : WITH_SPIN);
+  return Array.isArray(done) && before.every(level => done.includes(level.id)) ? before.length : saved ?? 0;
 }
 
 /** 항목마다 따로 확인해서, 하나가 깨져도 나머지 기록은 살린다. */
@@ -88,7 +94,8 @@ export function parseProgress(raw: string | null): Progress {
     name: typeof v.name === 'string' ? v.name.slice(0, NAME_MAX) : '',
     lessons: Array.isArray(v.lessons) ? STAGES.map(({ id }) => id).filter(id => (v.lessons as unknown[]).includes(id)) : [],
     awards: v.awards && typeof v.awards === 'object' ? Object.fromEntries(Object.entries(v.awards).filter(([id, day]) => (id === 'all' || STAGES.some(stage => stage.id === id)) && isDay(day))) : {},
-    graduated: Number.isSafeInteger(v.graduated) && (v.graduated as number) >= 0 ? (v.graduated as number) : oldGraduate(v.done),
+    graduated: readGraduated(v),
+    total: LEVELS.length,
     log: readLog(v.log, stamps),
     plan: readPlan(v.plan),
     ...stamps,

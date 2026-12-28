@@ -1,9 +1,9 @@
 import type { Flower } from '../core/rules';
 import type { World } from '../core/world';
 
-/** 지나갈 수 없는 칸. 풀밭에는 덤불·꽃·버섯, 연못에는 연꽃·부들, 나무에는 가지·둥지, 하늘에는 구름·행성, 달에는 바위·수정, 꽃별에는 버섯·덤불, 별의 성에는 탑·보석, 눈나라에는 전나무·눈사람, 놀이공원에는 천막·대관람차를 섞는다. 공책에는 그리는 글자가 잘 보이게 점만 찍는다. */
+/** 지나갈 수 없는 칸. 풀밭에는 덤불·꽃·버섯, 연못에는 연꽃·부들, 나무에는 가지·둥지, 하늘에는 구름·행성, 달에는 바위·수정, 꽃별에는 버섯·덤불, 별의 성에는 탑·보석, 눈나라에는 전나무·눈사람, 놀이공원에는 천막·대관람차, 과자 나라에는 사탕·컵케이크, 우주 정거장에는 벽·안테나를 섞는다. 공책에는 그리는 글자가 잘 보이게 점만 찍는다. */
 export function Obstacle({ world, pick }: { world: World; pick: number }) {
-  const kinds = world === 'note' ? [Dot] : world === 'snow' ? [Pine, Snowman, Pine] : world === 'fair' ? [Tent, Wheel, Tent] : world === 'castle' ? [Tower, Gem, Tower] : world === 'bloom' ? [Sprig, Dome, Sprig] : world === 'pond' ? [Reeds, Lotus, Reeds] : world === 'tree' ? [Twig, Twig, Nest] : world === 'moon' ? [Rock, Rock, Crystal] : world === 'sky' ? [Cloud, Planet, Cloud] : [Bush, Flowers, Bush, Mushroom];
+  const kinds = world === 'note' ? [Dot] : world === 'snow' ? [Pine, Snowman, Pine] : world === 'fair' ? [Tent, Wheel, Tent] : world === 'candy' ? [Lollipop, Cupcake, Lollipop] : world === 'space' ? [Panel, Panel, Dish] : world === 'castle' ? [Tower, Gem, Tower] : world === 'bloom' ? [Sprig, Dome, Sprig] : world === 'pond' ? [Reeds, Lotus, Reeds] : world === 'tree' ? [Twig, Twig, Nest] : world === 'moon' ? [Rock, Rock, Crystal] : world === 'sky' ? [Cloud, Planet, Cloud] : [Bush, Flowers, Bush, Mushroom];
   const Shape = kinds[pick % kinds.length];
   return <svg viewBox="0 0 80 80" className="obstacle" style={pick % 2 ? { transform: 'scaleX(-1)' } : undefined} aria-hidden="true"><Shape /></svg>;
 }
@@ -98,6 +98,26 @@ const Wheel = () => <>
   <circle cx="40" cy="36" r="24" fill="none" stroke="#fff" strokeWidth="5" />
   {CABINS.map((fill, i) => <g key={i} transform={`rotate(${i * 60} 40 36)`}><path d="M40 36V12" stroke="#fff" strokeWidth="3" /><circle cx="40" cy="12" r="7.5" fill={fill} /></g>)}
   <circle cx="40" cy="36" r="6" fill="#5a3f99" />
+</>;
+
+/** 과자 나라의 막대 사탕과 컵케이크. */
+const Lollipop = () => <>
+  <path d="M40 48v26" stroke="#fff" strokeWidth="6" strokeLinecap="round" /><circle cx="40" cy="30" r="24" fill="#f0567a" />
+  <path d="M40 30a6 6 0 0 1 6 6 12 12 0 0 1-18-6 13 13 0 0 1 24-6 18 18 0 0 1 4 12" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" />
+</>;
+const Cupcake = () => <>
+  <path d="M17 44h46l-6 28H23z" fill="#c9824a" /><path d="M29 46l3 25M40 46v25M51 46l-3 25" stroke="#8f5528" strokeWidth="3" strokeLinecap="round" />
+  <path d="M14 46a10 10 0 0 1 5-17 14 14 0 0 1 14-13 13 13 0 0 1 22 5 12 12 0 0 1 8 11 9 9 0 0 1 3 14q-26 6-52 0z" fill="#ffd1e8" />
+  <path d="M28 32l5 4M46 26l5-3M54 38l4 3M39 40h6" stroke="#7657c2" strokeWidth="3.500" strokeLinecap="round" /><circle cx="41" cy="14" r="7" fill="#e8383f" />
+</>;
+/** 우주 정거장의 벽과 접시 안테나. */
+const Panel = () => <>
+  <rect x="9" y="12" width="62" height="58" rx="9" fill="#5d7398" /><rect x="15" y="18" width="50" height="46" rx="5" fill="#8ba2c7" />
+  <path d="M15 41h50M40 18v23" stroke="#5d7398" strokeWidth="4" /><circle cx="27" cy="30" r="5" fill="#ffd23f" /><circle cx="53" cy="30" r="5" fill="#45c463" /><path d="M23 53h34" stroke="#dbe6f7" strokeWidth="5" strokeLinecap="round" />
+</>;
+const Dish = () => <>
+  <path d="M40 46L26 72h28z" fill="#5d7398" /><path d="M14 18q0 34 40 34z" fill="#dbe6f7" /><path d="M14 18q26 8 40 34" fill="none" stroke="#8ba2c7" strokeWidth="4" />
+  <path d="M34 34L52 16" stroke="#dbe6f7" strokeWidth="4" strokeLinecap="round" /><circle cx="54" cy="14" r="6" fill="#ff8f6b" />
 </>;
 
 /** 방향을 바꾸는 꽃. 색과 모양이 모두 다르다. */

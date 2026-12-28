@@ -12,6 +12,8 @@ export const HATS = [
   { id: 'cotton', name: '솜사탕', stars: 64 },
   { id: 'balloon', name: '풍선', stars: 72 },
   { id: 'carousel', name: '회전목마', stars: 80 },
+  { id: 'cupcake', name: '컵케이크', stars: 88 },
+  { id: 'saturn', name: '토성', stars: 96 },
 ] as const;
 export type HatId = (typeof HATS)[number]['id'];
 export const isHat = (value: unknown): value is HatId => HATS.some(hat => hat.id === value);

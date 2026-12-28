@@ -16,7 +16,7 @@ const SOUNDS = {
 let ctx: AudioContext | null = null;
 
 /** 카드마다 음이 다르다. 어떤 순서로 놓아도 듣기 좋게 도, 레, 미, 솔만 쓰고 위로 갈수록 높다. */
-const NOTES: Partial<Record<Card, number>> = { down: 262, left: 294, right: 330, up: 392, go: 392, turnL: 294, turnR: 330 };
+const NOTES: Partial<Record<Card, number>> = { down: 262, left: 294, right: 330, up: 392, go: 392, turnL: 294, turnR: 330, ifL: 294, ifR: 330 };
 
 /** 카드를 놓을 때와 그 카드로 움직일 때 같은 음을 낸다. 그래서 출발하면 놓은 순서가 멜로디로 들린다. */
 export function playNote(card: Card) {

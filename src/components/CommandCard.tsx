@@ -10,6 +10,9 @@ export const TURN: Record<Dir, number> = { up: 0, right: 90, down: 180, left: 27
 /** 내 카드 속. 겉에서도 무엇이 들었는지 보이게 작은 카드로 그린다. slots보다 적게 채웠으면 물음표로 남긴다. */
 export interface Inside { cards: Program; slots: number }
 
+/** 앞을 막은 벽돌담. */
+const Wall = () => <svg viewBox="0 0 36 14" className="wall" aria-hidden="true"><rect width="36" height="14" rx="3" fill="#d5333c" /><path d="M0 7h36M12 0v7M25 0v7M6 7v7M18 7v7M31 7v7" stroke="#fff" strokeWidth="1.8" /></svg>;
+
 /** 카드 그림. 색을 구별하기 어려워도 화살표와 글자로 알 수 있다. active는 내 카드 속에서 지금 실행 중인 자리다. */
 export function CardFace({ card, inside, active, wide }: { card: Card; inside?: Inside; active?: number; /** 자리가 넉넉해서 이름을 다 쓴다. */ wide?: boolean }) {
   if (card === 'me') return (
@@ -23,6 +26,10 @@ export function CardFace({ card, inside, active, wide }: { card: Card; inside?: 
       </span>
     </>
   );
+  if (card === 'ifL' || card === 'ifR') {
+    const Icon = card === 'ifL' ? ArrowBendUpLeftIcon : ArrowBendUpRightIcon;
+    return <><span className="if-mark"><Wall /><Icon className="card-arrow" weight="bold" aria-hidden="true" /></span><span className="card-name">{wide ? DIR_NAME[card] : '막히면'}</span></>;
+  }
   if (card === 'turnL' || card === 'turnR') {
     const Icon = card === 'turnL' ? ArrowBendUpLeftIcon : ArrowBendUpRightIcon;
     return <><Icon className="card-arrow" weight="bold" aria-hidden="true" /><span className="card-name">{wide ? DIR_NAME[card] : card === 'turnL' ? '왼쪽' : '오른쪽'}</span></>;

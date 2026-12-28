@@ -5,12 +5,15 @@ import { FLOWER_NAME, type Flower } from '../core/rules';
 import type { Plan, Use } from '../core/repeat';
 import { Character, type Mood } from './Character';
 import { FlowerShape } from './Scenery';
+import { StarShape } from './Stars';
 import { CardFace, type Inside } from './CommandCard';
 
 interface Props {
   plan: Plan;
   /** 무엇을 되풀이하는 문제인지. 없으면 되풀이 수를 보여 주지 않는다. */
   repeat?: 'card' | 'all';
+  /** 별에 닿을 때까지 되풀이하는 문제. 횟수 대신 별을 단 꼬리를 붙인다. */
+  until?: boolean;
   /** 있으면 첫 칸은 처음 방향, 그다음 칸은 이 꽃을 만났을 때의 방향이다. */
   rules?: readonly Flower[];
   /** 내 카드 속에 든 것. 놓은 카드 가운데 내 카드를 이 그림으로 보여 준다. */
@@ -33,9 +36,9 @@ interface Props {
 }
 
 /** 놓은 카드가 지렁이의 몸통 마디가 된다. 머리에서 가까운 카드부터 실행한다. */
-export function ProgramRow({ plan: { program, times, loops }, repeat, rules, inside, head, label = '내가 놓은 카드', className = '', slots, selected, active, stopped, hinted, disabled, mood, onSlot, onUnloop }: Props) {
+export function ProgramRow({ plan: { program, times, loops }, repeat, until, rules, inside, head, label = '내가 놓은 카드', className = '', slots, selected, active, stopped, hinted, disabled, mood, onSlot, onUnloop }: Props) {
   return (
-    <div className={`worm ${repeat === 'all' ? 'looped' : ''} ${className}`}>
+    <div className={`worm ${repeat === 'all' || until ? 'looped' : ''} ${className}`}>
       {head ?? <Character className="worm-head" mood={mood} />}
       <ol className={`program ${slots > 4 ? 'long' : ''} ${repeat === 'card' && slots > 4 ? 'crowded' : ''} ${mood === 'yum' ? 'wave' : ''}`} aria-label={label}>
         {Array.from({ length: slots }, (_, i) => {
@@ -56,6 +59,11 @@ export function ProgramRow({ plan: { program, times, loops }, repeat, rules, ins
           );
         })}
       </ol>
+      {until && (
+        <span className="card loop-tail" role="img" aria-label={`별에 닿을 때까지 되풀이${active ? `, ${active.loop}바퀴째` : ''}`}>
+          <RepeatIcon className="card-arrow" weight="bold" aria-hidden="true" />{active ? <span className="loop-count">{active.loop}</span> : <StarShape className="until-star" />}
+        </span>
+      )}
       {repeat === 'all' && (
         <button type="button" className={`card loop-tail ${hinted === 'loop' ? 'glow' : ''}`} disabled={disabled} aria-label={`모두 ${loops}번 되풀이, 누르면 한 번 줄이기`} onClick={onUnloop}>
           <RepeatIcon className="card-arrow" weight="bold" aria-hidden="true" /><span className="loop-count">{active ? `${active.loop}/${loops}` : `${loops}번`}</span>

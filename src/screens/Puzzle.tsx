@@ -21,19 +21,20 @@ import { StarShape } from '../components/Stars';
 import { ShowButton } from '../components/ShowButton';
 import { StepButton } from '../components/StepButton';
 import { TodayDots } from '../components/Stamp';
-import { FIRST_STEP_MS, LOOP_STEP_MS, pace, STEP_MS } from '../core/pace';
+import { FIRST_STEP_MS, LOOP_STEP_MS, pace, STEP_MS, untilStep } from '../core/pace';
 import { DIRS, lastFrame, startOf, type Turn, type Card, type Dir, type Program } from '../core/engine';
 import { SURPRISE_ITEM } from '../core/daily';
 import { levelName, type Level } from '../core/levels';
 import { isMakeOpen, progressStore, useProgress } from '../core/progress';
 import { WORLD_OF, type World } from '../core/world';
 import { MAKE, useRoute } from '../route';
-import { facing, startAngle, TURNS } from '../core/turns';
+import { facing, startAngle, turnCards } from '../core/turns';
 import { Lesson } from './Lesson';
 import { canShow, initPuzzle, puzzleReducer, TRY_AGAIN, YOUR_TURN } from '../core/puzzle';
 
 const KEY_DIR: Record<string, Dir> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 const KEY_TURN: Record<string, Turn> = { ArrowUp: 'go', ArrowLeft: 'turnL', ArrowRight: 'turnR' };
+const KEY_SENSE: Record<string, Turn> = { ArrowUp: 'go', ArrowLeft: 'ifL', ArrowRight: 'ifR' };
 
 /** 둘이서 할 때의 두 편. 카드 한 장마다 번갈아 놓는다. */
 const TEAMS = ['별', '사과'];
@@ -64,7 +65,7 @@ export function Puzzle({ level, surprise }: { level: Level; surprise?: { number:
   const bumping = atStop && run?.result.end.kind === 'bump';
   const path = run?.result.path ?? [startOf(level.rows)];
   const step = Math.min(frame, path.length - 1);
-  const { face } = level;
+  const { face, until, sense } = level;
   /** 돌기 문제에서 지금 보는 각도. */
   const angle = face && (run?.uses[step - 1]?.angle ?? startAngle(face));
 
@@ -72,16 +73,19 @@ export function Puzzle({ level, surprise }: { level: Level; surprise?: { number:
   const waiting = state.manual && run !== null && frame < lastFrame(run.result);
   useEffect(() => {
     if (!running || waiting) return;
-    const timer = setTimeout(() => dispatch({ type: 'tick' }), pace(frame === 0 ? FIRST_STEP_MS : fast ? LOOP_STEP_MS : STEP_MS, slow));
+    const timer = setTimeout(() => dispatch({ type: 'tick' }), pace(frame === 0 ? FIRST_STEP_MS : until ? untilStep(run?.uses[frame - 1]) : fast ? LOOP_STEP_MS : STEP_MS, slow));
     return () => clearTimeout(timer);
-  }, [running, frame, fast, waiting, slow]);
+  }, [running, frame, fast, until, run?.uses, waiting, slow]);
 
   /** 이 걸음에 쓴 카드. 내 카드는 펼친 방향, 돌기는 돌기 카드의 음을 낸다. */
+  const passed = frame > 0 && !!run?.uses[frame - 1]?.passed;
   const used = frame > 0 ? (level.face ? program[run!.uses[frame - 1].card] : dirAt(frame - 1)) : null;
   useEffect(() => {
     if (!running || frame === 0) return;
+    // 저절로 갈 때는 지나간 카드가 너무 많아 소리를 내지 않는다.
+    if (passed) { if (state.manual) playSound('tap'); return; }
     if (atStop || !used) playSound('bump'); else playNote(used);
-  }, [running, frame, atStop, used]);
+  }, [running, frame, atStop, used, passed, state.manual]);
 
   useEffect(() => {
     if (!won) return;
@@ -106,7 +110,7 @@ export function Puzzle({ level, surprise }: { level: Level; surprise?: { number:
     if (running || won || help) return;
     function onKey(event: KeyboardEvent) {
       if (event.ctrlKey || event.altKey || event.metaKey) return;
-      const dir = (face ? KEY_TURN : KEY_DIR)[event.key];
+      const dir = (sense ? KEY_SENSE : face ? KEY_TURN : KEY_DIR)[event.key];
       if (!dir && event.key !== 'Backspace') return;
       event.preventDefault();
       if (event.repeat) return;
@@ -115,7 +119,7 @@ export function Puzzle({ level, surprise }: { level: Level; surprise?: { number:
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [running, won, help, face]);
+  }, [running, won, help, face, sense]);
 
   // 컴퓨터를 처음 만지는 아이는 '누른다'는 말을 모를 수 있어서, 맨 첫 문제에서만 누를 곳을 짚어 준다.
   const guide = level.id === 'seq-1' && phase === 'edit' && !progress.done.includes(level.id) ? (!program.length ? 'card' : program[0] === 'right' ? 'go' : null) : null;
@@ -159,7 +163,7 @@ export function Puzzle({ level, surprise }: { level: Level; surprise?: { number:
         <ProgramRow
           className={mine?.kind === 'make' ? 'inside-row' : ''} head={mine?.kind === 'make' ? <span className="me-head"><StarShape />속</span> : undefined}
           label={mine?.kind === 'make' ? '내 카드 속' : undefined} inside={inside}
-          plan={state} repeat={level.repeat} rules={level.rules} slots={level.slots} selected={selected} disabled={locked}
+          plan={state} repeat={level.repeat} until={until} rules={level.rules} slots={level.slots} selected={selected} disabled={locked}
           active={activeUse} stopped={stoppedUse}
           hinted={hint && (hint.index ?? 'loop')}
           mood={mood}
@@ -172,7 +176,7 @@ export function Puzzle({ level, surprise }: { level: Level; surprise?: { number:
         ) : won ? <NextButton id={level.id} /> : (
           <>
             <div className={`commands ${mine?.kind === 'use' ? 'with-me' : face ? 'with-turns' : ''}`}>
-              {(mine?.kind === 'use' ? [...DIRS, 'me' as const] : face ? TURNS : DIRS).map(card => <CommandCard key={card} card={card} inside={inside} disabled={running} glow={showCard && 'need' in hint && hint.need === card} pointed={guide === 'card' && card === 'right'} onPick={pick} />)}
+              {(mine?.kind === 'use' ? [...DIRS, 'me' as const] : face ? turnCards(level) : DIRS).map(card => <CommandCard key={card} card={card} inside={inside} disabled={running} glow={showCard && 'need' in hint && hint.need === card} pointed={guide === 'card' && card === 'right'} onPick={pick} />)}
             </div>
             <div className="flex gap-2" onKeyDown={event => { if (event.repeat && event.key === 'Enter') event.preventDefault(); }}>
               {running ? <StepButton manual={state.manual} onStep={() => dispatch({ type: 'step' })} /> : <button type="button" className={`big-button remove-button ${showCard && (hint.kind === 'remove' || hint.kind === 'less') ? 'glow' : ''}`} disabled={!program.length} onClick={() => { playSound('remove'); dispatch({ type: 'remove' }); }}>
