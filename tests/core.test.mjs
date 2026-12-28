@@ -15,7 +15,7 @@ const applyHint = (program, hint) => hint.kind === 'remove' ? program.filter((_,
 const play = (state, ...actions) => actions.reduce(m.puzzleReducer, state);
 function finish(state) {
   let next = m.puzzleReducer(state, { type: 'go' });
-  for (let i = 0; next.phase === 'running'; i++) { assert.ok(i < 20, '실행이 끝나야 한다'); next = m.puzzleReducer(next, { type: 'tick' }); }
+  for (let i = 0; next.phase === 'running'; i++) { assert.ok(i < 80, '실행이 끝나야 한다'); next = m.puzzleReducer(next, { type: 'tick' }); }
   return next;
 }
 const cards = (...dirs) => dirs.map(dir => ({ type: 'card', dir }));
@@ -426,8 +426,9 @@ test('깜짝 문제는 다 푼 단계의 카드만 섞는다', () => {
   assert.deepEqual(kinds({ ...m.EMPTY, done: ['loop-1', 'turn-1'] }), [null]);
   assert.deepEqual(kinds(after('loop')), ['loop', null]);
   assert.deepEqual(kinds(after('loop', 'turn', 'spin')), ['loop', 'turn', 'spin', null]);
+  assert.deepEqual(kinds(after('loop', 'turn', 'spin', 'until', 'sense')), ['loop', 'turn', 'spin', 'until', 'sense', null]);
   // 화살표 길끼리 한 바퀴씩 세어서, 배경 여섯 가지가 빠짐없이 돌아온다
-  for (const progress of [after(), after('loop'), after('loop', 'turn', 'spin')]) {
+  for (const progress of [after(), after('loop'), after('loop', 'turn', 'spin'), after(...m.MIXES)]) {
     const rounds = Array.from({ length: 60 }, (_, i) => m.mixFor(i + 1, progress)).filter(({ mix }) => !mix).map(({ round }) => round % 6);
     assert.equal(new Set(rounds).size, 6);
   }
@@ -440,14 +441,26 @@ test('섞인 깜짝 문제는 언제나 풀 수 있고, 배운 카드를 써야�
     const seen = new Set();
     for (let number = 1; number <= 60; number++) {
       const level = m.mixedLevel(mix, number, random);
-      assert.ok(level && m.readMap(level.id.slice(level.id.indexOf('my-'))), mix);
+      assert.ok(level, mix);
+      const size = level.until ? 5 : m.MAP_SIZE;
+      assert.ok(level.rows.length === size && level.rows.every(row => row.length === size), level.id);
+      assert.equal(level.id.slice(level.id.indexOf('my-')), m.mapId(level.rows), '찾아 둔 답이 섞이지 않는다');
       seen.add(level.rows.join());
       // 보여 주는 답으로 정말 풀리고, 카드 한 장으로는 못 간다
       const answer = m.answerOf(level);
       assert.equal(m.execute({ level, ...answer }).result.end.kind, 'win', level.id);
       assert.ok(answer.program.length <= level.slots && level.slots <= m.MAX_SLOTS);
-      if (mix !== 'turn') assert.ok(m.solutions(level).every(plan => plan.loops > 1 || plan.times.some(n => n > 1)), level.id);
-      if (mix !== 'loop') assert.ok((mix === 'turn' ? m.turnAnswers(level) : m.solutions(level).map(plan => plan.program)).every(program => program.some(card => card !== 'go')), level.id);
+      if (level.repeat) assert.ok(m.solutions(level).every(plan => plan.loops > 1 || plan.times.some(n => n > 1)), level.id);
+      if (mix !== 'loop') assert.ok((!level.repeat ? m.turnAnswers(level) : m.solutions(level).map(plan => plan.program)).every(program => program.some(card => card !== 'go')), level.id);
+      // 저절로 되풀이하는 문제는 세 바퀴째나 그 뒤에 풀리고 칸 수가 답에 딱 맞는다. 길 찾기는 지름길이 없는 외길이다
+      if (level.until) {
+        for (const program of m.turnAnswers(level)) assert.ok(m.runTurns(level, program).uses.at(-1).loop > 2 && program.length <= level.slots, level.id);
+        assert.equal(answer.program.length, level.slots, level.id);
+        const { path } = m.runTurns(level, answer.program).result;
+        const steps = path.filter((at, i) => i && !m.same(at, path[i - 1])).length;
+        assert.ok(steps >= 5 && steps <= 15, `${level.id} ${steps}`);
+        if (level.sense) assert.equal(steps, level.rows.join('').replaceAll('#', '').length - 1, level.id);
+      }
       // 틀린 카드에서 시작해도 힌트만 따라가면 풀린다
       let state = finish(play(m.initPuzzle(level), ...cards(mix === 'loop' ? 'up' : 'go')));
       state = finish(state);
