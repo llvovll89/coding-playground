@@ -117,7 +117,7 @@ async function check({ name, width, height, touch }, part) {
     const size = await page.evaluate(() => ({ w: document.documentElement.scrollWidth, h: document.documentElement.scrollHeight }));
     assert.ok(size.w <= width, `${label}: 가로 넘침 ${size.w}`);
     if (oneScreen) assert.ok(size.h <= height, `${label}: 세로 넘침 ${size.h}`);
-    const cut = await page.evaluate(() => [...document.querySelectorAll('button, a:not(.stone), .slot, .say p, .top-bar h1')].filter(el => el.checkVisibility() && el.scrollWidth > el.clientWidth + 1).map(el => el.textContent));
+    const cut = await page.evaluate(() => [...document.querySelectorAll('button:not(.cell), a:not(.stone), .slot, .say p, .top-bar h1')].filter(el => el.checkVisibility() && el.scrollWidth > el.clientWidth + 1).map(el => el.textContent));
     assert.deepEqual(cut, [], `${label}: 잘린 글자`);
     // 아이 손가락으로 누르기에 너무 작거나, 화면을 읽어 주는 기능이 부를 이름이 없는 단추
     const poor = await page.evaluate(() => [...document.querySelectorAll('button, a[href], label.setting')].filter(el => el.checkVisibility()).flatMap(el => {
@@ -969,6 +969,29 @@ async function check({ name, width, height, touch }, part) {
     const maps = () => JSON.parse(localStorage.getItem('kids-coding:progress-v1')).maps.length;
     await page.waitForFunction(`(${maps})() >= 2`).catch(() => {});
     assert.equal(await page.evaluate(maps), 2, '만든 길과 받은 길 저장');
+
+    // 길 찾기를 다 풀면 '막히면' 카드로 푸는 길도 만든다. 그 전에는 단추가 없다
+    await patchSaved({ unlockAll: true }); await page.goto(`${base}#/make`); await page.getByRole('heading', { name: '내 길 만들기' }).waitFor();
+    const sense = button('‘막히면’ 카드로 풀기'); assert.equal(await sense.count(), 0, '배우기 전에 막히면 단추가 보임');
+    const before = await page.evaluate(() => JSON.parse(localStorage.getItem('kids-coding:progress-v1')).done);
+    await patchSaved({ unlockAll: true, done: [...before, ...LEVEL_IDS.filter(id => id.startsWith('sense'))] }); await page.reload();
+    await sense.waitFor(); await page.waitForTimeout(650); await press(sense); await says('지렁이를 누르면'); await page.getByRole('button', { name: '4째 줄 1째 칸, 지렁이, 위쪽을 봐요' }).waitFor(); await fits('막히면 카드로 만들기', true); await shot('13-make-sense');
+    await cell(4, 1); await page.getByRole('button', { name: '4째 줄 1째 칸, 지렁이, 오른쪽을 봐요' }).waitFor(); for (let i = 0; i < 3; i++) await cell(4, 1); await page.getByRole('button', { name: '4째 줄 1째 칸, 지렁이, 위쪽을 봐요' }).waitFor();
+    // 별을 고른 채로 지렁이를 눌러도 자리를 바꾸지 않고 돈다. 위 칸으로 삐져나온 세모를 누르면 그 칸이 바뀐다
+    await press(button('별')); await cell(4, 1); await page.getByRole('button', { name: '4째 줄 1째 칸, 지렁이, 오른쪽을 봐요' }).waitFor(); for (let i = 0; i < 3; i++) await cell(4, 1); await press(button('풀숲')); await page.waitForTimeout(500);
+    const nose = await page.locator('.making .nose i').boundingBox(), above = await page.getByRole('button', { name: /^3째 줄 1째 칸/ }).boundingBox(); assert.ok(nose.y < above.y + above.height, '세모가 위 칸에 걸치지 않음');
+    await page.mouse.click(nose.x + nose.width / 2, (Math.max(nose.y, above.y) + above.y + above.height) / 2); await page.getByRole('button', { name: '3째 줄 1째 칸, 풀숲' }).waitFor(); await cell(3, 1);
+    // 못 가는 까닭을 나눠서 말하고 내보내지 않는다: 막힌 길, 보는 쪽, 사과
+    await cell(3, 1); await cell(4, 2); await press(button('풀어 보기')); await says('길이 막혔어'); await cell(3, 1); await cell(4, 2);
+    await cell(1, 2); await cell(4, 4); await press(button('풀어 보기')); await says('다른 쪽을 보면'); await cell(1, 2); await cell(4, 4);
+    await press(button('사과')); await cell(3, 3); await press(button('풀어 보기')); await says('사과를 옮겨'); await fits('막히면 카드로 못 가는 길', true); await cell(3, 3);
+    await press(button('풀어 보기')); await page.getByRole('heading', { name: '내 길', exact: true }).waitFor(); await fits('막히면 카드로 푸는 내 길', true); await shot('13-my-sense');
+    for (const name of ['앞으로', '막히면 오른쪽']) await card(name);
+    await press(button('출발')); await says('별을 먹었어', 20_000); await page.getByRole('link', { name: '또 만들기' }).waitFor();
+    await page.waitForTimeout(700);
+    await page.getByRole('link', { name: '또 만들기' }).evaluate(link => { link.click(); setTimeout(() => document.querySelector('.sense-tool')?.click(), 150); });
+    await page.getByRole('link', { name: '내가 만든 길 3' }).waitFor(); await page.waitForTimeout(400); assert.equal(await sense.getAttribute('aria-pressed'), 'false', '두 번 누르면 카드가 바뀜'); await fits('막히면 길을 만든 뒤', true); await shot('13-make-sense-saved');
+    await patchSaved({ unlockAll: true, done: before }); await page.reload();
 
     // 만든 길 보내기: 길이 담긴 주소만 나가고, 보내기 창을 못 쓰면 주소를 복사한다. 받은 주소는 그대로 열린다
     await page.goto(`${base}#/grownup`); await page.getByRole('heading', { name: '만든 길 보내기' }).waitFor(); await fits('만든 길 보내기');

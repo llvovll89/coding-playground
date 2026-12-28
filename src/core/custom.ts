@@ -1,6 +1,7 @@
-import { applesOf, MAX_SLOTS, starOf, startOf, type MapRows, type Pos } from './engine';
+import { applesOf, DIRS, MAX_SLOTS, starOf, startOf, type Dir, type MapRows, type Pos } from './engine';
 import { shortest } from './hint';
 import type { Level } from './levels';
+import { turnAnswers } from './turns';
 
 /** 아이가 만든 길. 지도 자체를 이름에 담아서(my-xxxt…) 서버 없이 주소만으로 다시 열 수 있다. */
 export const MAP_SIZE = 4;
@@ -12,11 +13,15 @@ const MARK: Record<string, string> = Object.fromEntries(Object.entries(LETTER).m
 
 export const BLANK_MAP: MapRows = ['...*', '.#..', '....', 'S...'];
 export const isMine = (id: string) => id.startsWith(PREFIX);
-export const mapId = (rows: MapRows) => PREFIX + [...rows.join('')].map(mark => LETTER[mark]).join('');
+/** '막히면' 카드로 푸는 길은 지렁이가 처음에 보는 쪽 한 글자를 앞에 더 적는다. */
+const FACE_LETTER: Record<Dir, string> = { up: 'u', down: 'd', left: 'l', right: 'r' };
+export const mapId = (rows: MapRows, face?: Dir) => PREFIX + (face ? FACE_LETTER[face] : '') + [...rows.join('')].map(mark => LETTER[mark]).join('');
+/** 지렁이가 처음에 보는 쪽. 화살표로 푸는 길이면 undefined. */
+export const readFace = (id: string) => (isMine(id) && id.length === PREFIX.length + 1 + MAP_SIZE ** 2 ? DIRS.find(dir => FACE_LETTER[dir] === id[PREFIX.length]) : undefined);
 
 /** 주소나 저장된 값에서 지도를 되살린다. 모양이 틀렸으면 null. */
 export function readMap(id: string): MapRows | null {
-  const code = id.slice(PREFIX.length);
+  const code = id.slice(PREFIX.length + (readFace(id) ? 1 : 0));
   if (!isMine(id) || code.length !== MAP_SIZE ** 2 || !/^[stoxa]+$/.test(code)) return null;
   if (code.split('a').length - 1 > MAX_APPLES) return null;
   if (code.split('s').length !== 2 || code.split('t').length !== 2) return null;
@@ -24,16 +29,28 @@ export function readMap(id: string): MapRows | null {
   return Array.from({ length: MAP_SIZE }, (_, r) => all.slice(r * MAP_SIZE, (r + 1) * MAP_SIZE));
 }
 
-/** 풀 수 없는 까닭. 막혔거나(blocked), 카드가 모자랄 만큼 멀다(far). */
-export function mapProblem(rows: MapRows): 'blocked' | 'far' | null {
+/** '막히면' 카드 두 가지와 앞으로 카드로 왼쪽 길과 오른쪽 길을 모두 살피려면 네 장이 있어야 한다. */
+const SENSE_SLOTS = 4;
+const senseLevel = (rows: MapRows, face: Dir): Level => ({ id: mapId(rows, face), stage: 'my', rows, slots: SENSE_SLOTS, face, until: true, sense: true, say: `${applesOf(rows).length ? '사과를 먹고 별까지!' : '누가 만든 길일까?'} ‘막히면’ 카드는 앞이 막혔을 때만 돌아!` });
+/** 지렁이가 스스로 별까지 갈 수 있게 처음에 볼 쪽. 어느 쪽을 봐도 안 되면 undefined. */
+export const goodFace = (rows: MapRows) => DIRS.find(face => turnAnswers(senseLevel(rows, face)).length);
+
+/** 풀 수 없는 까닭. 막혔거나(blocked), 카드가 모자랄 만큼 멀다(far). '막히면' 카드로는 보는 쪽만 바꾸면 되거나(face), 사과까지는 못 먹거나(lostApples), 길을 못 찾는다(lost). */
+export function mapProblem(rows: MapRows, face?: Dir): 'blocked' | 'far' | 'face' | 'lostApples' | 'lost' | null {
   const way = shortest(rows, startOf(rows));
   if (!way) return 'blocked';
+  if (face) {
+    if (turnAnswers(senseLevel(rows, face)).length) return null;
+    return goodFace(rows) ? 'face' : applesOf(rows).length && goodFace(rows.map(row => row.replaceAll('a', '.'))) ? 'lostApples' : 'lost';
+  }
   return way.length > MAX_SLOTS ? 'far' : null;
 }
 
 export function customLevel(id: string): Level | undefined {
   const rows = readMap(id);
-  if (!rows || mapProblem(rows)) return undefined;
+  const face = readFace(id);
+  if (!rows || mapProblem(rows, face)) return undefined;
+  if (face) return senseLevel(rows, face);
   return { id, stage: 'my', rows, slots: MAX_SLOTS, say: rows.some(row => row.includes('a')) ? '누가 만든 길일까? 사과를 먹고 별까지 가 보자!' : '누가 만든 길일까? 별까지 가 보자!' };
 }
 

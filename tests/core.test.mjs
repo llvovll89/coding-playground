@@ -500,6 +500,49 @@ test('사과를 다 먹어야 별을 먹는다', () => {
   assert.deepEqual(m.applesLeft(['a.a', 'S.*'], [{ r: 1, c: 0 }, { r: 0, c: 0 }]), [{ r: 0, c: 2 }]);
 });
 
+test('‘막히면’ 카드로 푸는 길도 주소로 되살아나고, 못 푸는 까닭을 나눠 알려 준다', () => {
+  for (const face of DIRS) {
+    const id = m.mapId(m.BLANK_MAP, face);
+    assert.deepEqual([m.readMap(id), m.readFace(id)], [m.BLANK_MAP, face]);
+    const level = m.getLevel(id);
+    assert.ok(level.sense && level.until && level.face === face && level.stage === 'my');
+    assert.equal(m.execute({ level, ...m.answerOf(level) }).result.end.kind, 'win', '보여 줄 답이 있다');
+  }
+  assert.match(m.getLevel(m.mapId(m.paint(m.BLANK_MAP, 'apple', { r: 0, c: 0 }), 'up')).say, /사과를 먹고/);
+  assert.doesNotMatch(m.getLevel(m.mapId(m.BLANK_MAP, 'up')).say, /사과/);
+  // 화살표로 푸는 길의 주소는 그대로다
+  const plainId = m.mapId(m.BLANK_MAP);
+  assert.equal(plainId.length, 'my-'.length + 16);
+  assert.equal(m.readFace(plainId), undefined);
+  assert.equal(m.getLevel(plainId).sense, undefined);
+  assert.equal(m.readMap(`my-x${plainId.slice(3)}`), null, '모르는 글자');
+  assert.equal(m.readFace('until-1'), undefined);
+  // 여섯 칸보다 멀어도 되풀이하므로 갈 수 있다
+  assert.deepEqual([m.mapProblem(['S#*.', '.##.', '.##.', '....']), m.mapProblem(['S#*.', '.##.', '.##.', '....'], 'down')], ['far', null]);
+  assert.equal(m.mapProblem(['..#*', '..##', '....', 'S...'], 'up'), 'blocked');
+  // 까닭마다 정말 그런지, 모든 답을 해 본 결과와 견준다
+  let seed = 5;
+  const random = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
+  const seen = new Set();
+  const solvable = (rows, face) => m.turnAnswers({ id: `t-${rows.join()}-${face}`, rows, face, slots: 4, until: true, sense: true }).length > 0;
+  for (let i = 0; i < 300; i++) {
+    const cells = Array.from({ length: 16 }, () => (random() < .35 ? '#' : random() < .15 ? 'a' : '.'));
+    const from = Math.floor(random() * 16);
+    cells[from] = 'S'; cells[(from + 1 + Math.floor(random() * 15)) % 16] = '*';
+    const rows = [0, 4, 8, 12].map(at => cells.slice(at, at + 4).join(''));
+    if (cells.filter(cell => cell === 'a').length > m.MAX_APPLES) continue;
+    const face = DIRS[i % 4], problem = m.mapProblem(rows, face);
+    seen.add(problem);
+    if (problem === 'blocked') { assert.equal(m.shortest(rows, m.startOf(rows)), null); continue; }
+    assert.equal(problem === null, solvable(rows, face), rows.join('/'));
+    assert.equal(!!m.getLevel(m.mapId(rows, face)), problem === null);
+    if (problem) assert.equal(problem === 'face', DIRS.some(dir => solvable(rows, dir)), rows.join('/'));
+    if (problem === 'lostApples') assert.ok(DIRS.some(dir => solvable(rows.map(row => row.replaceAll('a', '.')), dir)));
+  }
+  assert.deepEqual([...seen].map(String).sort(), ['blocked', 'face', 'lost', 'lostApples', 'null']);
+  assert.deepEqual(m.parseProgress(JSON.stringify({ maps: [m.mapId(m.BLANK_MAP, 'left'), plainId] })).maps.length, 2, '두 가지 길을 함께 저장한다');
+});
+
 test('만든 길에는 사과를 세 개까지 놓는다', () => {
   let rows = ['...*', '....', '....', 'S...'];
   for (let c = 0; c < 4; c++) rows = m.paint(rows, 'apple', { r: 1, c });

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { readMap } from '../core/custom';
+import { readFace, readMap } from '../core/custom';
 import { useProgress } from '../core/progress';
 import { hrefFor } from '../route';
 import { MiniMap } from './MiniMap';
@@ -33,7 +33,7 @@ export function SendMaps() {
       <h2>만든 길 보내기</h2>
       <p>아이가 만든 길을 가족이나 친구에게 보내 풀어 보게 할 수 있습니다. 보낼 길을 누르세요. 길의 모양이 담긴 주소만 나가고, 이름이나 사진은 들어가지 않습니다.</p>
       <div className="my-maps">
-        {maps.map((map, i) => <button key={map} type="button" aria-label={`내가 만든 길 ${maps.length - i} 보내기`} onClick={() => send(map)}><MiniMap rows={readMap(map)!} /></button>)}
+        {maps.map((map, i) => <button key={map} type="button" aria-label={`내가 만든 길 ${maps.length - i} 보내기`} onClick={() => send(map)}><MiniMap rows={readMap(map)!} face={readFace(map)} /></button>)}
       </div>
       <p role="status" className="break-all">{message}</p>
     </section>

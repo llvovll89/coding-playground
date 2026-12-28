@@ -194,7 +194,7 @@ button.cell:active::before { filter: brightness(.94); }
 .walker { padding: calc(var(--cell) * .08); transition: transform .42s cubic-bezier(.3, .9, .4, 1); }
 .walker-body { width: 100%; height: 100%; }
 /* 돌기 문제에서 보는 쪽. 머리 둘레를 돌며 가리킨다. */
-.nose { position: absolute; inset: 0; z-index: 1; transition: transform .42s cubic-bezier(.3, .9, .4, 1); }
+.nose { position: absolute; inset: 0; z-index: 1; pointer-events: none; transition: transform .42s cubic-bezier(.3, .9, .4, 1); }
 .nose i { position: absolute; left: 28%; top: -23%; width: 44%; height: 32%; background: var(--ink); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .nose i::before { content: ''; position: absolute; inset: 24% 20% 12%; background: var(--star); clip-path: inherit; }
 .photo { border-radius: 50%; object-fit: cover; border: 4px solid var(--worm); background: #fff; }
@@ -390,6 +390,9 @@ button.cell:active::before { filter: brightness(.94); }
 .tool { --face: #ece6f5; }
 .tool[aria-pressed='true'] { --face: var(--star); outline: 4px solid var(--ink); outline-offset: -1px; }
 .tool .obstacle, .tool-art { width: 38px; height: 38px; }
+/* '막히면' 카드로 푸는 길로 바꾸는 단추. 화면이 낮아도 이름을 남겨 무엇인지 알 수 있게 한다. */
+.sense-tool { flex: none; width: 84px; height: var(--tap); margin-left: 12px; }
+.sense-tool .card-name { display: block; }
 .my-maps { display: flex; gap: 8px; overflow-x: auto; padding: 4px; margin: -4px 0; }
 .my-maps :is(a, button) { flex: none; width: 52px; height: 52px; padding: 4px; border-radius: 12px; background: #5fbf62; }
 .grownup .my-maps { max-width: 100%; margin: 0; }
