@@ -3,7 +3,7 @@ import type { Dir, MapRows, Program } from './engine';
 import type { Mine } from './mine';
 import type { Flower } from './rules';
 
-export type Stage = 'seq' | 'guess' | 'apple' | 'fix' | 'loop' | 'draw' | 'rule' | 'card' | 'turn';
+export type Stage = 'seq' | 'guess' | 'apple' | 'fix' | 'loop' | 'draw' | 'rule' | 'card' | 'turn' | 'spin';
 /** 배우는 순서. opens는 앞 단계의 별을 몇 개 모아야 열리는지다. */
 export const STAGES: readonly { id: Stage; name: string; opens: { after: Stage; stars: number } | null }[] = [
   { id: 'seq', name: '순서', opens: null },
@@ -15,6 +15,7 @@ export const STAGES: readonly { id: Stage; name: string; opens: { after: Stage; 
   { id: 'rule', name: '만약에', opens: { after: 'loop', stars: 4 } },
   { id: 'card', name: '내 카드', opens: { after: 'loop', stars: 6 } },
   { id: 'turn', name: '돌기', opens: { after: 'card', stars: 4 } },
+  { id: 'spin', name: '빙글빙글', opens: { after: 'turn', stars: 4 } },
 ];
 export const stageOf = (id: Stage) => STAGES.find(stage => stage.id === id)!;
 
@@ -32,7 +33,7 @@ export interface Level {
   rules?: readonly Flower[];
   /** 내 카드 문제에서 미리 정해 둔 줄. 나머지 한 줄을 아이가 채운다. */
   mine?: Mine;
-  /** 돌기 문제에서 지렁이가 처음에 보는 쪽. */
+  /** 돌기 문제에서 지렁이가 처음에 보는 쪽. 빙글빙글 문제에는 repeat: 'all'도 함께 적는다. */
   face?: Dir;
   /** 고치기와 맞혀 보기 문제에서 미리 놓아 둔 카드. */
   given?: Program;
@@ -128,6 +129,15 @@ export const LEVELS: readonly Level[] = [
   { id: 'turn-6', stage: 'turn', face: 'down', slots: 4, rows: ['##S', '*..', '###'], say: '지렁이가 아래를 봐. 지렁이의 왼쪽은 어디일까?' },
   { id: 'turn-7', stage: 'turn', face: 'left', slots: 5, rows: ['#.S', '*.#', '###'], say: '돌고 또 돌아! 지렁이가 어디를 보는지 잘 봐.' },
   { id: 'turn-8', stage: 'turn', face: 'up', slots: 6, rows: ['###', '#.*', 'S.#'], say: '돌기 마지막! 돌고, 가고, 또 돌고. 별까지 가 보자.' },
+
+  { id: 'spin-1', stage: 'spin', repeat: 'all', face: 'right', slots: 1, rows: ['#####', 'S...*', '#####'], say: '앞으로 카드 한 장이면 돼. 또!를 눌러 봐!' },
+  { id: 'spin-2', stage: 'spin', repeat: 'all', face: 'right', slots: 3, rows: ['S..', '##.', '##*'], say: '두 칸 가고 돌고, 또 두 칸! 카드 세 장을 되풀이해 봐.' },
+  { id: 'spin-3', stage: 'spin', repeat: 'all', face: 'right', slots: 3, rows: ['S..', '##.', '*..'], say: '길이 더 길어졌어. 몇 번 되풀이할까?' },
+  { id: 'spin-4', stage: 'spin', repeat: 'all', face: 'right', slots: 3, rows: ['*..', '##.', 'S..'], say: '이번에는 위로 올라가. 어느 쪽으로 돌까?' },
+  { id: 'spin-5', stage: 'spin', repeat: 'all', face: 'right', slots: 3, rows: ['S.a', '*#.', 'a.a'], say: '사과를 먹으면서 네모를 한 바퀴 돌아 보자!', cheer: '우아, 네모를 한 바퀴 돌았어!' },
+  { id: 'spin-6', stage: 'spin', repeat: 'all', face: 'up', slots: 3, rows: ['..S', '.##', '..*'], say: '지렁이가 위를 봐. 무엇부터 해야 할까?' },
+  { id: 'spin-7', stage: 'spin', repeat: 'all', face: 'right', slots: 4, rows: ['S.##', '#..#', '##.*'], say: '계단이야. 이쪽으로 돌고, 저쪽으로 돌고!' },
+  { id: 'spin-8', stage: 'spin', repeat: 'all', face: 'right', slots: 4, rows: ['S..a', '*##.', '.##.', 'a..a'], say: '마지막이야! 커다란 네모를 빙글 돌아 보자.', cheer: '우아, 커다란 네모를 한 바퀴 돌았어!' },
 ];
 
 /** 화면에 보이는 이름. 예: 순서 3 */

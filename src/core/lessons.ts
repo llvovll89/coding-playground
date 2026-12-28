@@ -59,6 +59,10 @@ export const LESSONS: Record<Stage, readonly LessonPage[]> = {
     page('turn', '앞으로 카드는 지렁이가 보는 쪽으로 가.', ['S.*'], ['go', 'go'], { face: 'right' }),
     page('turn', '돌기 카드는 제자리에서 보는 쪽만 바꿔.', ['S.', '#*'], ['go', 'turnR', 'go'], { face: 'right' }),
   ],
+  spin: [
+    page('spin', '앞으로 가고 돌고, 또 가고 돌고. 똑같지?', ['S.', '*.'], ['go', 'turnR', 'go', 'turnR', 'go'], { face: 'right' }),
+    page('spin', '두 장을 되풀이하면 빙글빙글 돌아!', ['S.', '*.'], ['go', 'turnR'], { face: 'right', repeat: 'all', loops: 3 }),
+  ],
 };
 
 /** 처음 만나는 단계인지. 별이 하나라도 있으면 이미 아는 아이라 막지 않는다. */

@@ -31,6 +31,23 @@ export function Hat({ id }: { id: HatId }) {
       <path d="M14 27a26 26 0 0 1 52 0" fill="none" stroke="#e8383f" strokeWidth="5" /><path d="M19 27a21 21 0 0 1 42 0" fill="none" stroke="#ffd23f" strokeWidth="5" /><path d="M24 27a16 16 0 0 1 32 0" fill="none" stroke="#5bb8f7" strokeWidth="5" />
       <path d="M10 31a6 6 0 0 1 3-11 8 8 0 0 1 14 2 5 5 0 0 1 0 9zM53 31a5 5 0 0 1 0-9 8 8 0 0 1 14-2 6 6 0 0 1 3 11z" fill="#fff" stroke="#b9c2ff" strokeWidth="1.5" />
     </>;
+    case 'flower': return <>
+      <path d="M13 30Q22 15 40 15t27 15" fill="none" stroke="#2f8f4e" strokeWidth="5" strokeLinecap="round" />
+      {[[17, 25, '#fff'], [28, 16, '#ff6f8d'], [40, 12, '#ffd23f'], [52, 16, '#5bb8f7'], [63, 25, '#fff']].map(([x, y, fill]) => <g key={x} fill={String(fill)} stroke="#2b1b3d33" strokeWidth="1">{[0, 72, 144, 216, 288].map(a => <circle key={a} cx={x} cy={Number(y) - 4} r="3.6" transform={`rotate(${a} ${x} ${y})`} />)}<circle cx={x} cy={y} r="2.8" fill="#d98a00" stroke="none" /></g>)}
+    </>;
+    case 'cotton': return <g transform="translate(40 26) scale(0.92) translate(-40 -26)">
+      <path d="M22 26a8 8 0 0 1 1-15A11 11 0 0 1 42 2a10 10 0 0 1 15 9 8 8 0 0 1 1 15q-18 6-36 0z" fill="#ffb3dc" stroke="#e07fb5" strokeWidth="2" />
+      <path d="M29 17q3-6 9-5M43 10q7 0 8 6M34 23q7 3 13-1" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
+    </g>;
+    case 'balloon': return <g transform="translate(40 26) scale(0.78) translate(-40 -26)">
+      <path d="M26 12L40 25 54 12M40 10v15" fill="none" stroke="#6b5a80" strokeWidth="2" />
+      <ellipse cx="25" cy="6" rx="8" ry="9.5" fill="#e8383f" /><ellipse cx="55" cy="6" rx="8" ry="9.5" fill="#5bb8f7" /><ellipse cx="40" cy="3" rx="8.5" ry="10" fill="#ffd23f" />
+      <path d="M21 3q1-3 4-4M51 3q1-3 4-4M36 0q1-3 4-4" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" /><circle cx="40" cy="25" r="3.5" fill="#7657c2" />
+    </g>;
+    case 'carousel': return <g transform="translate(40 26) scale(0.85) translate(-40 -26)">
+      <path d="M40-1L66 18H14z" fill="#fff6d6" /><path d="M40-1L31 18H14zM40-1l9 19H31z" fill="#e8383f" /><path d="M40-1l9 19H31z" fill="#fff6d6" /><path d="M40-1l26 19H49z" fill="#e8383f" />
+      <path d="M12 17h56v5a7 7 0 0 1-14 0 7 7 0 0 1-14 0 7 7 0 0 1-14 0 7 7 0 0 1-14 0z" fill="#ffd23f" stroke="#d98a00" strokeWidth="1.5" /><circle cx="40" cy="0" r="4" fill="#5bb8f7" />
+    </g>;
     case 'space': return <>
       <path d="M29 20L22 7M51 20l7-13" stroke="#cfd6ff" strokeWidth="4" strokeLinecap="round" /><circle cx="21" cy="6" r="5.5" fill="#5fd3d6" /><circle cx="59" cy="6" r="5.5" fill="#5fd3d6" />
       <path d="M17 27q23-16 46 0l-2 5q-21-11-42 0z" fill="#8d97e6" />

@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 
-/* 색종이를 오려 붙여 만든 세상. 땅속(친해지기) → 풀밭(순서) → 연못(맞혀 보기) → 노을 진 나무(사과 모으기) → 밤하늘(고치기) → 달(반복) → 공책(그리기) → 꽃별(만약에) → 별의 성(내 카드) → 눈나라(돌기)로 올라간다. */
+/* 색종이를 오려 붙여 만든 세상. 땅속(친해지기) → 풀밭(순서) → 연못(맞혀 보기) → 노을 진 나무(사과 모으기) → 밤하늘(고치기) → 달(반복) → 공책(그리기) → 꽃별(만약에) → 별의 성(내 카드) → 눈나라(돌기) → 놀이공원(빙글빙글)으로 올라간다. */
 :root {
   --ink: #2b1b3d;
   --paper: #fff;
@@ -65,6 +65,8 @@ button:disabled { cursor: default; }
   --decor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='180' fill='%23bd4a83'%3E%3Cpath id='a' d='M40 22l6 12 13 2-9 9 2 13-12-6-12 6 2-13-9-9 13-2z'/%3E%3Cuse href='%23a' x='116' y='82'/%3E%3Cpath d='M150 24l12 14-12 14-12-14zM62 122l9 11-9 11-9-11z'/%3E%3C/svg%3E"); }
 .world-snow { --ground: #cfe8f7; --hole: #9cc2da; --tile: #fff; --tile-edge: #93b8d1; --on: var(--ink);
   --decor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='180' fill='none' stroke='%23e9f6fd' stroke-width='5' stroke-linecap='round'%3E%3Cpath id='a' d='M40 22v32M26 30l28 16M54 30L26 46'/%3E%3Cuse href='%23a' x='112' y='80'/%3E%3Cg stroke='none' fill='%23e9f6fd'%3E%3Ccircle cx='130' cy='34' r='5'/%3E%3Ccircle cx='182' cy='58' r='4'/%3E%3Ccircle cx='66' cy='126' r='6'/%3E%3Ccircle cx='24' cy='150' r='4'/%3E%3C/g%3E%3C/svg%3E"); }
+.world-fair { --ground: #c6b1f3; --hole: #8f74cc; --tile: #fffbe6; --tile-edge: #cdb26e; --on: var(--ink);
+  --decor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='180' fill='%23d9c8ff'%3E%3Cpath d='M44 20a13 15 0 0 1 3 29l3 5H38l3-5a13 15 0 0 1 3-29zM168 96a13 15 0 0 1 3 29l3 5h-12l3-5a13 15 0 0 1 3-29z'/%3E%3Cpath d='M44 54q-8 12 0 22M168 130q-8 12 0 22' fill='none' stroke='%23d9c8ff' stroke-width='4' stroke-linecap='round'/%3E%3Ccircle cx='124' cy='40' r='5'/%3E%3Ccircle cx='196' cy='52' r='4'/%3E%3Ccircle cx='84' cy='126' r='6'/%3E%3Ccircle cx='24' cy='150' r='4'/%3E%3C/svg%3E"); }
 .world, .band, .choose-sky, .choose-ground { background: var(--decor), var(--ground); color: var(--on); }
 /* 튀는 별과 도장이 화면을 옆으로 늘리지 않게 한다. 세로는 그대로 스크롤할 수 있다. */
 .world { min-height: 100dvh; overflow-x: clip; }

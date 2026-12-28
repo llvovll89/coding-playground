@@ -76,7 +76,7 @@ function settle(state: PuzzleState, result: RunResult): PuzzleState {
   const what = result.end.kind === 'short' && applesLeft(state.level.rows, result.path).length ? 'apple' : result.end.kind;
   const arrows = state.program as Program; // me는 내 카드 문제에만 있다
   const fails = state.fails + 1;
-  const hint = fails < 2 ? null : state.level.mine ? findMineHint(state.level, state.program) : state.level.face ? findTurnHint(state.level, state.program) : state.level.rules ? findRuleHint(state.level, arrows) : state.level.repeat ? findRepeatHint(state.level, state) : findHint(state.level.rows, state.level.slots, arrows);
+  const hint = fails < 2 ? null : state.level.mine ? findMineHint(state.level, state.program) : state.level.repeat ? findRepeatHint(state.level, state) : state.level.face ? findTurnHint(state.level, state.program) : state.level.rules ? findRuleHint(state.level, arrows) : findHint(state.level.rows, state.level.slots, arrows);
   const next = fails >= SHOW_AFTER ? '전구를 누르면 내가 보여 줄게!' : hint ? hintWords(hint, fails >= 3) : '카드를 하나씩 살펴보자.';
   return {
     ...state, phase: 'failed', fails, hint,
@@ -88,7 +88,7 @@ function settle(state: PuzzleState, result: RunResult): PuzzleState {
 }
 
 /** 놓은 카드를 끝까지 실행해 본다. 문제마다 규칙이 달라도 화면은 같은 기록을 받는다. */
-export const execute = (state: Plan & { level: Level }) => (state.level.mine ? runMine(state.level, state.program) : state.level.face ? runTurns(state.level, state.program) : state.level.rules
+export const execute = (state: Plan & { level: Level }) => (state.level.mine ? runMine(state.level, state.program) : state.level.face ? runTurns(state.level, state.program, state.loops) : state.level.rules
   ? runRules(state.level, state.program as Program)
   : { result: runProgram(state.level.rows, flatten(state)), uses: unroll(state) });
 

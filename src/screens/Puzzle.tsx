@@ -77,7 +77,7 @@ export function Puzzle({ level, surprise }: { level: Level; surprise?: { number:
   }, [running, frame, fast, waiting, slow]);
 
   /** 이 걸음에 쓴 카드. 내 카드는 펼친 방향, 돌기는 돌기 카드의 음을 낸다. */
-  const used = frame > 0 ? (level.face ? program[frame - 1] : dirAt(frame - 1)) : null;
+  const used = frame > 0 ? (level.face ? program[run!.uses[frame - 1].card] : dirAt(frame - 1)) : null;
   useEffect(() => {
     if (!running || frame === 0) return;
     if (atStop || !used) playSound('bump'); else playNote(used);

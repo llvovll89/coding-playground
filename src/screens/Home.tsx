@@ -28,7 +28,7 @@ import { HATS } from '../core/hats';
 import { kidName, kidsStore, useKids, useKidTurn } from '../core/kids';
 import { layoutMap, trailPath, type MapLayout, type Spot } from '../core/map';
 import { practicesFor, type InputKind } from '../core/practice';
-import { isAllDone, isLevelOpen, isMakeOpen, isStageDone, isStageOpen, nextUp, progressStore, starsIn, useProgress } from '../core/progress';
+import { diplomaCount, isLevelOpen, isMakeOpen, isStageDone, isStageOpen, nextUp, progressStore, starsIn, useProgress } from '../core/progress';
 import { WORLD_OF, type World } from '../core/world';
 import { shrinkPhoto } from '../photo';
 import { changePlayer } from '../rest';
@@ -58,6 +58,7 @@ const ROWS: Record<Stage, { wide: number[]; narrow: number[] }> = {
   rule: { wide: [4, 4], narrow: [3, 3, 2] },
   card: { wide: [4, 4], narrow: [3, 3, 2] },
   turn: { wide: [4, 4], narrow: [3, 3, 2] },
+  spin: { wide: [4, 4], narrow: [3, 3, 2] },
 };
 
 export function Home() {
@@ -105,7 +106,7 @@ function JourneyMap({ input }: { input: InputKind }) {
         <path className="road-rings" d={body} />
       </svg>
 
-      <header className="map-header world-snow">
+      <header className="map-header world-fair">
         <h1 className="logo mr-auto">꼬마 코딩</h1>
         <StarCount value={all.filter(item => progress.done.includes(item.id)).length} max={all.length} />
         <StampBook />
@@ -117,7 +118,7 @@ function JourneyMap({ input }: { input: InputKind }) {
           {opens && !isStageOpen(id, progress) && <Gate name={stageOf(opens.after).name} need={opens.stars} have={starsIn(opens.after, progress)} />}
           {isStageOpen(id, progress) && !isStageDone(id, progress) && <a href={learnHref(id)} className="round-button help-button" aria-label={`${name} 그림 설명`}><BookOpenIcon weight="fill" /></a>}
           {isStageDone(id, progress) && <a href={awardHref(id)} className="medal" aria-label={`${name} 박사 상장 보기`}><MedalShape className="size-full" /></a>}
-          {i === STAGES.length - 1 && isAllDone(progress) && <a href={awardHref('all')} className="chip">졸업장</a>}
+          {i === STAGES.length - 1 && diplomaCount(progress) > 0 && <a href={awardHref('all')} className="chip">졸업장</a>}
         </Sign>
       ))}
 
@@ -171,7 +172,7 @@ function ChooseInput() {
 }
 
 function Band({ world, top, bottom }: { world: World; top: number; bottom: number }) {
-  return <div className={`band world-${world}`} style={{ top: `${top}%`, height: `${bottom - top}%` }}>{world !== 'snow' && <Hills world={world} />}</div>;
+  return <div className={`band world-${world}`} style={{ top: `${top}%`, height: `${bottom - top}%` }}>{world !== 'fair' && <Hills world={world} />}</div>;
 }
 
 function Sign({ world, name, band, children }: { world: World; name: string; band: MapLayout['bands'][number]; children?: ReactNode }) {

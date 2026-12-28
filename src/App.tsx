@@ -2,7 +2,7 @@ import { useLayoutEffect } from 'react';
 import { needsLesson } from './core/lessons';
 import { getLevel, levelsOf, STAGES } from './core/levels';
 import { PRACTICES } from './core/practice';
-import { isAllDone, isLevelOpen, isMakeOpen, isStageDone, isStageOpen, progressStore, useProgress } from './core/progress';
+import { diplomaCount, isLevelOpen, isMakeOpen, isStageDone, isStageOpen, progressStore, useProgress } from './core/progress';
 import { useResting } from './rest';
 import { hrefFor, replaceRoute, useRoute } from './route';
 import { Award } from './screens/Award';
@@ -33,7 +33,7 @@ export default function App() {
   if (page === 'surprise' && isMakeOpen(progress)) return <Surprise key="alone" />;
   if (page === 'pair' && isMakeOpen(progress)) return <Surprise key="pair" pair />;
   if (page === 'award') {
-    if (id === 'all' && isAllDone(progress)) return <Award key="all" stage="all" />;
+    if (id === 'all' && diplomaCount(progress) > 0) return <Award key="all" stage="all" />;
     const stage = STAGES.find(item => item.id === id)?.id;
     if (stage && isStageDone(stage, progress)) return <Award key={stage} stage={stage} />;
   }

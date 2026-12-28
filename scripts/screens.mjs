@@ -27,7 +27,7 @@ const VIEWS = SAFARI ? [
   { name: 'laptop', width: 1280, height: 800, touch: false },
 ];
 /** 지도에 놓인 문제들. 배우는 차례대로. */
-const LEVEL_IDS = Object.entries({ seq: 10, guess: 8, apple: 8, fix: 6, loop: 8, draw: 8, rule: 8, card: 8, turn: 8 }).flatMap(([stage, count]) => Array.from({ length: count }, (_, i) => `${stage}-${i + 1}`));
+const LEVEL_IDS = Object.entries({ seq: 10, guess: 8, apple: 8, fix: 6, loop: 8, draw: 8, rule: 8, card: 8, turn: 8, spin: 8 }).flatMap(([stage, count]) => Array.from({ length: count }, (_, i) => `${stage}-${i + 1}`));
 /** 아이가 보는 속도 그대로 확인하는 화면. */
 const REAL_SPEED = ['phone', 'laptop', 'iphone'];
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAEBgIApD5fRAAAAABJRU5ErkJggg==', 'base64');
@@ -192,7 +192,7 @@ async function check({ name, width, height, touch }, part) {
   async function lessons() {
     await page.addInitScript(touch => { const key = 'kids-coding:progress-v1'; if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ input: touch ? 'touch' : 'mouse', unlockAll: true })); }, touch);
     // 단계마다: 모든 장이 한 화면에 들어가고, 시연이 끝까지 간다
-    for (const [stage, count] of Object.entries({ seq: 2, guess: 2, apple: 2, fix: 2, loop: 3, draw: 2, rule: 2, card: 2, turn: 2 })) {
+    for (const [stage, count] of Object.entries({ seq: 2, guess: 2, apple: 2, fix: 2, loop: 3, draw: 2, rule: 2, card: 2, turn: 2, spin: 2 })) {
       await page.goto(`${base}#/play/${stage}-1`); await page.locator('.lesson').waitFor(); await page.waitForTimeout(650);
       for (let i = 1; i <= count; i++) {
         await page.getByRole('img', { name: `그림 설명 ${count}장 가운데 ${i}장` }).waitFor();
@@ -361,7 +361,7 @@ async function check({ name, width, height, touch }, part) {
   }
 
   async function rules() {
-    await page.addInitScript(touch => { const key = 'kids-coding:progress-v1'; if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ input: touch ? 'touch' : 'mouse', unlockAll: true, lessons: ['seq', 'guess', 'apple', 'fix', 'loop', 'draw', 'rule', 'card', 'turn'] })); }, touch);
+    await page.addInitScript(touch => { const key = 'kids-coding:progress-v1'; if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ input: touch ? 'touch' : 'mouse', unlockAll: true, lessons: ['seq', 'guess', 'apple', 'fix', 'loop', 'draw', 'rule', 'card', 'turn', 'spin'] })); }, touch);
     // 만약에: 꽃마다 카드를 놓고, 같은 약속이 되풀이해서 쓰인다
     await page.goto(`${base}#/play/rule-5`);
     await page.getByRole('heading', { name: '만약에 5' }).waitFor();
@@ -402,7 +402,7 @@ async function check({ name, width, height, touch }, part) {
   }
 
   async function reading() {
-    await page.addInitScript(touch => { const key = 'kids-coding:progress-v1'; if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ input: touch ? 'touch' : 'mouse', unlockAll: true, lessons: ['seq', 'guess', 'apple', 'fix', 'loop', 'draw', 'rule', 'card', 'turn'] })); }, touch);
+    await page.addInitScript(touch => { const key = 'kids-coding:progress-v1'; if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ input: touch ? 'touch' : 'mouse', unlockAll: true, lessons: ['seq', 'guess', 'apple', 'fix', 'loop', 'draw', 'rule', 'card', 'turn', 'spin'] })); }, touch);
     const cell = (r, c) => press(page.getByRole('button', { name: new RegExp(`^${r}째 줄 ${c}째 칸`) }));
     // 맞혀 보기: 별 없이는 출발하지 않고, 지나친 별을 옮겨서 맞힌다
     await page.goto(`${base}#/play/guess-1`);
@@ -462,7 +462,7 @@ async function check({ name, width, height, touch }, part) {
   }
 
   async function cards() {
-    await page.addInitScript(touch => { const key = 'kids-coding:progress-v1'; if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ input: touch ? 'touch' : 'mouse', unlockAll: true, lessons: ['seq', 'guess', 'apple', 'fix', 'loop', 'draw', 'rule', 'card', 'turn'] })); }, touch);
+    await page.addInitScript(touch => { const key = 'kids-coding:progress-v1'; if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ input: touch ? 'touch' : 'mouse', unlockAll: true, lessons: ['seq', 'guess', 'apple', 'fix', 'loop', 'draw', 'rule', 'card', 'turn', 'spin'] })); }, touch);
     const me = () => press(page.getByRole('button', { name: /^내 카드 .*놓기$/ }));
     // 정해진 내 카드 쓰기
     await page.goto(`${base}#/play/card-4`); await page.getByRole('heading', { name: '내 카드 4' }).waitFor();
@@ -486,6 +486,16 @@ async function check({ name, width, height, touch }, part) {
     await fits('돌기 힌트', true); await shot('53-turn8-hint');
     if (touch) await card('앞으로'); else await page.keyboard.press('ArrowUp');
     await press(button('출발')); await says('별을 먹었어'); assert.equal(await page.locator('.trace').count(), 3, '앞으로 카드마다 몸통 하나'); await fits('돌기 성공', true); await shot('54-turn8-won');
+
+    // 빙글빙글: 돌기 카드 묶음을 되풀이한다. 카드 네 장에 되풀이 꼬리까지 붙어 가장 길다
+    await page.goto(`${base}#/play/spin-8`); await page.getByRole('heading', { name: '빙글빙글 8' }).waitFor();
+    for (const name of ['앞으로', '앞으로', '앞으로', '왼쪽 돌기']) await card(name);
+    await fits('빙글빙글 8', true); await shot('55-spin8');
+    for (const hint of ['하나씩', '바꿔', '돌기 카드']) { await press(button('출발')); await says(hint); }
+    await fits('빙글빙글 힌트', true); await shot('56-spin8-hint');
+    await card('오른쪽 돌기'); for (let i = 0; i < 3; i++) await press(button('또!'));
+    await press(button('출발')); await page.locator('.loop-count', { hasText: '2/4' }).waitFor(); await fits('빙글빙글 도는 중', true); await shot('57-spin8-run');
+    await says('커다란 네모'); assert.equal(await page.locator('.trace').count(), 11, '앞으로 카드마다 몸통 하나'); await fits('빙글빙글 성공', true); await shot('58-spin8-won');
 
     // 홈: 놀이 단추가 늘 보이고, 맨 아래까지 내려도 다른 단추를 가리지 않는다
     await page.goto(`${base}#/`); await mapReady('놀이 단추 홈'); await shot('36-home');
@@ -662,10 +672,10 @@ async function check({ name, width, height, touch }, part) {
 
   async function graduate() {
     // 하나만 남은 아이: 마지막 단계의 상장 다음에 졸업장을 받는다
-    await page.addInitScript(([touch, done]) => { const key = 'kids-coding:progress-v1'; if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ input: touch ? 'touch' : 'mouse', name: '하늘', done })); }, [touch, LEVEL_IDS.filter(id => id !== 'turn-1')]);
+    await page.addInitScript(([touch, done]) => { const key = 'kids-coding:progress-v1'; if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ input: touch ? 'touch' : 'mouse', name: '하늘', done, graduated: 0 })); }, [touch, LEVEL_IDS.filter(id => id !== 'spin-1')]);
     await page.goto(`${base}#/award/all`); await page.getByRole('heading', { name: '꼬마 코딩' }).waitFor();
-    await page.goto(`${base}#/play/turn-1`); await card('앞으로'); await card('앞으로'); await press(button('출발')); await says('별을 먹었어');
-    await press(page.getByRole('link', { name: '상장 받기' })); await page.getByRole('heading', { name: '돌기 박사' }).waitFor(); await page.waitForTimeout(650); await fits('마지막 상장');
+    await page.goto(`${base}#/play/spin-1`); await card('앞으로'); for (let i = 0; i < 3; i++) await press(button('또!')); await press(button('출발')); await says('별을 먹었어');
+    await press(page.getByRole('link', { name: '상장 받기' })); await page.getByRole('heading', { name: '빙글빙글 박사' }).waitFor(); await page.waitForTimeout(650); await fits('마지막 상장');
     await press(page.getByRole('link', { name: '졸업장 받기' })); await page.getByRole('heading', { name: '꼬마 코딩 박사' }).waitFor(); await says('끝까지 해냈어');
     await page.waitForTimeout(650); await fits('졸업장'); await page.screenshot({ path: `output/${name}-60-graduate.png`, fullPage: true });
     if (!SAFARI) assert.equal((await page.pdf({ format: 'A4', preferCSSPageSize: true })).toString('latin1').match(/\/Type\s*\/Page\b/g).length, 1);
@@ -679,6 +689,11 @@ async function check({ name, width, height, touch }, part) {
     // 위에 떠 있는 줄 뒤에 숨어도 안 보이는 것으로 친다
     if (height > 480) { await page.waitForTimeout(500); await page.evaluate(() => scrollBy(0, document.querySelector('.here').parentElement.getBoundingClientRect().bottom - document.querySelector('.map-header').getBoundingClientRect().bottom + 4)); await find.waitFor(); }
     await page.getByRole('link', { name: '졸업장', exact: true }).click(); await page.getByRole('heading', { name: '꼬마 코딩 박사' }).waitFor();
+    // 새 단계가 생기기 전에 다 푼 아이는 졸업장을 안 열어 봤어도 그대로 볼 수 있고, 새 문제를 풀어도 졸업장의 문제 수는 그대로다
+    await patchSaved({ done: LEVEL_IDS.filter(id => !id.startsWith('spin')), awards: {}, graduated: undefined, lessons: ['spin'] }); await page.goto(`${base}#/`); await mapReady('새 단계가 생긴 홈'); await shot('66-new-stage');
+    await page.getByRole('link', { name: '졸업장', exact: true }).click(); await page.getByRole('heading', { name: '꼬마 코딩 박사' }).waitFor(); await page.getByText('문제 72개를').waitFor();
+    await page.goto(`${base}#/play/spin-1`); await card('앞으로'); for (let i = 0; i < 3; i++) await press(button('또!')); await press(button('출발')); await says('별을 먹었어');
+    await page.goto(`${base}#/award/all`); await page.getByText('문제 72개를').waitFor();
   }
 
   async function rest() {
@@ -856,7 +871,7 @@ async function check({ name, width, height, touch }, part) {
   }
 
   async function advanced() {
-    await page.addInitScript(touch => { const key = 'kids-coding:progress-v1'; if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ input: touch ? 'touch' : 'mouse', unlockAll: true, lessons: ['seq', 'guess', 'apple', 'fix', 'loop', 'draw', 'rule', 'card', 'turn'] })); }, touch);
+    await page.addInitScript(touch => { const key = 'kids-coding:progress-v1'; if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ input: touch ? 'touch' : 'mouse', unlockAll: true, lessons: ['seq', 'guess', 'apple', 'fix', 'loop', 'draw', 'rule', 'card', 'turn', 'spin'] })); }, touch);
     // 반복: 카드 한 장씩, 그리고 묶음 전체
     await page.goto(`${base}#/play/loop-3`);
     await page.getByRole('heading', { name: '반복 3' }).waitFor();

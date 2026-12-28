@@ -40,6 +40,8 @@ export interface Progress extends Stamps {
   lessons: readonly Stage[];
   /** 단계마다 상장을 받은 날. */
   awards: Readonly<Partial<Record<AwardId, string>>>;
+  /** 졸업할 때 푼 문제의 수. 아직이면 0. 나중에 문제가 늘어도 졸업장은 이 수로 남는다. */
+  graduated: number;
   /** 날마다 논 시간과 푼 수. 최근 것만 남긴다. */
   log: readonly DayLog[];
   /** 오늘의 놀이. 날이 바뀌면 새로 고른다. */
@@ -49,11 +51,17 @@ export interface Progress extends Stamps {
 export type AwardId = Stage | 'all';
 export const NAME_MAX = 10;
 
-export const EMPTY: Progress = { input: null, done: [], unlockAll: false, muted: false, noRead: false, slow: false, restAfter: 15, photo: null, maps: [], surprises: 0, hat: 'sprout', color: 'pink', fails: {}, name: '', lessons: [], awards: {}, log: [], plan: null, day: '', solved: 0, stamps: [] };
+export const EMPTY: Progress = { input: null, done: [], unlockAll: false, muted: false, noRead: false, slow: false, restAfter: 15, photo: null, maps: [], surprises: 0, hat: 'sprout', color: 'pink', fails: {}, name: '', lessons: [], awards: {}, graduated: 0, log: [], plan: null, day: '', solved: 0, stamps: [] };
 export const PROGRESS_KEY = storageKey('progress-v1');
 /** 순서 별을 이만큼 모으면 길을 만들고 깜짝 문제를 풀 수 있다. */
 export const MAKE_OPENS_AFTER = 5;
 const KNOWN = new Set([...LEVELS, ...PRACTICES].map(item => item.id));
+
+/** graduated가 없던 옛 기록. 빙글빙글이 생기기 전의 문제를 다 풀었으면, 졸업장을 아직 안 열어 봤어도 졸업한 것이다. */
+function oldGraduate(done: unknown): number {
+  const before = LEVELS.filter(level => level.stage !== 'spin');
+  return Array.isArray(done) && before.every(level => done.includes(level.id)) ? before.length : 0;
+}
 
 /** 항목마다 따로 확인해서, 하나가 깨져도 나머지 기록은 살린다. */
 export function parseProgress(raw: string | null): Progress {
@@ -80,6 +88,7 @@ export function parseProgress(raw: string | null): Progress {
     name: typeof v.name === 'string' ? v.name.slice(0, NAME_MAX) : '',
     lessons: Array.isArray(v.lessons) ? STAGES.map(({ id }) => id).filter(id => (v.lessons as unknown[]).includes(id)) : [],
     awards: v.awards && typeof v.awards === 'object' ? Object.fromEntries(Object.entries(v.awards).filter(([id, day]) => (id === 'all' || STAGES.some(stage => stage.id === id)) && isDay(day))) : {},
+    graduated: Number.isSafeInteger(v.graduated) && (v.graduated as number) >= 0 ? (v.graduated as number) : oldGraduate(v.done),
     log: readLog(v.log, stamps),
     plan: readPlan(v.plan),
     ...stamps,
@@ -89,6 +98,8 @@ export function parseProgress(raw: string | null): Progress {
 export const starsIn = (stage: Stage, progress: Progress) => levelsOf(stage).filter(level => progress.done.includes(level.id)).length;
 export const isStageDone = (stage: Stage, progress: Progress) => starsIn(stage, progress) === levelsOf(stage).length;
 export const isAllDone = (progress: Progress) => LEVELS.every(level => progress.done.includes(level.id));
+/** 졸업장에 적을 문제 수. 졸업장을 볼 수 없으면 0. 이미 받은 졸업장은 문제가 새로 늘어나도 사라지거나 바뀌지 않는다. */
+export const diplomaCount = (progress: Progress) => (isAllDone(progress) && !(progress.awards.all && progress.graduated) ? LEVELS.length : progress.graduated);
 /** 모든 문제를 풀었는데 아직 졸업장을 안 받았으면 true. */
 export const canGraduate = (progress: Progress) => isAllDone(progress) && !progress.awards.all;
 /** 이 문제로 단계를 다 풀었는데 아직 상장을 안 받았으면 그 단계. 단계의 상장을 이미 받았으면 졸업장을 살핀다. */
@@ -160,7 +171,7 @@ export const progressStore = {
   /** 상장을 처음 연 날을 받은 날로 적는다. */
   receive(stage: AwardId) {
     const { awards } = progressStore.get();
-    if (!awards[stage]) progressStore.set({ awards: { ...awards, [stage]: dayKey() } });
+    if (!awards[stage]) progressStore.set({ awards: { ...awards, [stage]: dayKey() }, ...(stage === 'all' && { graduated: diplomaCount(progressStore.get()) }) });
   },
   /** 이미 푼 문제를 다시 하다 틀린 것은 세지 않는다. */
   miss(id: string) {

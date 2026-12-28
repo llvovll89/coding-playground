@@ -12,21 +12,23 @@ export const startAngle = (face: Dir) => ROUND.indexOf(face) * 90;
 /** 각도는 한 바퀴를 넘어도 줄이지 않는다. 그래야 화면에서 늘 짧은 쪽으로 돈다. */
 export const facing = (angle: number): Dir => ROUND[(((angle / 90) % 4) + 4) % 4];
 
-/** 돌기 문제. 도는 카드는 제자리에서 보는 쪽만 바꾸고, 앞으로 카드는 보는 쪽으로 한 칸 간다. */
-export function runTurns({ rows, face }: Level, program: Cards): { result: RunResult; uses: Use[] } {
+/** 돌기 문제. 도는 카드는 제자리에서 보는 쪽만 바꾸고, 앞으로 카드는 보는 쪽으로 한 칸 간다. 빙글빙글 문제에서는 놓은 카드를 loops번 되풀이하고, 보는 쪽은 바퀴가 바뀌어도 이어진다. */
+export function runTurns({ rows, face }: Level, program: Cards, loops = 1): { result: RunResult; uses: Use[] } {
   const star = starOf(rows);
   const path = [startOf(rows)];
   const uses: Use[] = [];
   let angle = startAngle(face!);
-  for (const [index, card] of program.entries()) {
+  for (let index = 0; index < program.length * loops; index++) {
+    const card = program[index % program.length];
+    const use = { card: index % program.length, nth: 1, loop: Math.floor(index / program.length) + 1 };
     const at = path[path.length - 1];
     if (card !== 'go') {
       angle += card === 'turnL' ? -90 : 90;
-      uses.push({ card: index, nth: 1, loop: 1, dir: facing(angle), angle, turned: true });
+      uses.push({ ...use, dir: facing(angle), angle, turned: true });
       path.push(at);
       continue;
     }
-    uses.push({ card: index, nth: 1, loop: 1, dir: facing(angle), angle });
+    uses.push({ ...use, dir: facing(angle), angle });
     const to = move(rows, at, facing(angle));
     if (!to) return { result: { path, end: { kind: 'bump', index } }, uses };
     path.push(to);

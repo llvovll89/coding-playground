@@ -180,6 +180,42 @@ test('지도의 돌은 겹치지 않고, 아래에서 위로 올라간다', () =
   assert.equal(m.trailPath(map.spots, 3).split('C').length, 4);
 });
 
+const spinLevels = LEVELS.filter(l => l.stage === 'spin');
+
+test('빙글빙글: 되풀이해야만 풀리고, 답이 하나뿐이다', () => {
+  assert.equal(spinLevels.length, 8);
+  for (const level of spinLevels) {
+    const found = m.solutions(level);
+    assert.deepEqual([found.length, found[0].program.length, found[0].loops > 1], [1, level.slots, true], level.id);
+  }
+  // 바퀴가 바뀌어도 보는 쪽이 이어지고, 걸음마다 몇 바퀴째 어느 카드인지 안다
+  const ring = finish(play(m.initPuzzle(m.getLevel('spin-3')), ...cards('go', 'go', 'turnR'), { type: 'again' }, { type: 'again' }));
+  assert.equal(ring.phase, 'won');
+  assert.deepEqual(ring.run.uses.map(u => [u.card, u.loop, u.dir]), [[0, 1, 'right'], [1, 1, 'right'], [2, 1, 'down'], [0, 2, 'down'], [1, 2, 'down'], [2, 2, 'left'], [0, 3, 'left'], [1, 3, 'left']]);
+});
+
+test('빙글빙글: 어떤 카드에서든 힌트만 따라가면 풀린다', () => {
+  for (const level of spinLevels) {
+    let lists = [[]];
+    for (let size = 0; size <= level.slots; size++) {
+      for (const list of lists) for (const loops of [1, 3, 5]) {
+        let state = { ...m.initPuzzle(level), program: list, times: list.map(() => 1), loops };
+        for (let i = 0; !m.repeatWins(level, state); i++) {
+          assert.ok(i < 12, `${level.id} ${list} ${loops}`);
+          const hint = m.findRepeatHint(level, state);
+          state = m.puzzleReducer({ ...state, selected: hint.kind === 'add' ? null : hint.index }, hint.need ? { type: 'card', dir: hint.need } : { type: hint.kind === 'more' ? 'again' : 'remove' });
+        }
+      }
+      lists = lists.flatMap(list => m.TURNS.map(card => [...list, card]));
+    }
+  }
+  // 네 번 틀리면 되풀이까지 넣어 보여 준다
+  let state = play(m.initPuzzle(m.getLevel('spin-2')), ...cards('go'));
+  for (let i = 0; i < 4; i++) state = finish(state);
+  const shown = m.puzzleReducer(state, { type: 'show' });
+  assert.deepEqual([shown.program, shown.loops, shown.run.result.end.kind], [['go', 'go', 'turnR'], 2, 'win']);
+});
+
 const loopLevels = LEVELS.filter(l => l.stage === 'loop');
 
 test('반복 문제는 되풀이해야만 풀린다', () => {
@@ -199,7 +235,7 @@ test('반복 문제도 어떤 카드에서든 힌트만 따라가면 풀린다',
   let seed = 7;
   const dice = n => { seed = (seed * 48271) % 2147483647; return seed % n; };
   const some = (list, count) => (list.length <= count ? list : Array.from({ length: count }, () => list[dice(list.length)]));
-  for (const level of LEVELS.filter(l => l.repeat)) {
+  for (const level of LEVELS.filter(l => l.repeat && !l.face)) {
     const card = DIRS.flatMap(dir => (level.repeat === 'card' ? [1, 3, 5] : [1]).map(n => [dir, n]));
     let lists = [[]];
     for (let size = 0; size <= level.slots; size++) {
@@ -642,6 +678,19 @@ test('마지막 상장을 받은 뒤에 졸업장을 한 번 권한다', () => {
   assert.equal(m.newAward('seq-10', { ...all, awards: { ...awards, all: '2026-03-02' } }), null);
   assert.equal(m.newAward('seq-10', { ...all, awards, done: all.done.slice(0, -1) }), null);
   assert.deepEqual([m.canGraduate(all), m.canGraduate(m.EMPTY)], [true, false]);
+  // 문제가 늘기 전에 졸업한 아이는, 졸업장을 받았든 아직 안 열어 봤든 72문제의 졸업장을 그대로 본다
+  const before = LEVELS.filter(l => l.stage !== 'spin').map(l => l.id);
+  const old = (done, awards = {}) => m.parseProgress(JSON.stringify({ done, awards }));
+  const got = old(before, { all: '2026-03-02' });
+  assert.deepEqual([got, old(before), old(before.slice(1)), m.EMPTY].map(m.diplomaCount), [72, 72, 0, 0]);
+  assert.deepEqual([m.isAllDone(got), m.nextUp(got)], [false, 'spin-1']);
+  // 새 문제를 더 풀어도 받은 졸업장은 바뀌지 않고, 다시 권하지도 않는다
+  assert.equal(m.diplomaCount({ ...got, done: [...before, 'spin-1'] }), 72);
+  assert.deepEqual([m.diplomaCount({ ...got, done: all.done }), m.canGraduate({ ...got, done: all.done })], [72, false]);
+  // 아직 안 받았으면 모두 푼 뒤에 80문제의 졸업장을 받는다
+  assert.deepEqual([m.diplomaCount({ ...old(before), done: all.done }), m.diplomaCount(all)], [LEVELS.length, LEVELS.length]);
+  // 새 기록은 앞의 72문제를 풀었다고 졸업한 것이 아니다
+  assert.equal(m.diplomaCount(m.parseProgress(JSON.stringify({ ...m.EMPTY, done: before }))), 0);
   assert.equal(m.parseProgress('{"awards":{"all":"2026-03-02"}}').awards.all, '2026-03-02');
 });
 
@@ -684,9 +733,9 @@ test('최근 이레는 달이 바뀌어도 이어지고, 소식에는 보여 준
   assert.deepEqual(week.map(item => item.day), ['2026-02-24', '2026-02-25', '2026-02-26', '2026-02-27', '2026-02-28', '2026-03-01', '2026-03-02']);
   assert.deepEqual([week.map(item => item.weekday).join(''), week[4].solved, week[5].ms], ['화수목금토일월', 4, 0]);
   const words = m.newsWords({ ...m.EMPTY, name: ' 하늘 ', log, done: ['touch-tap', 'seq-1', 'seq-2'], fails: { 'seq-2': 4, 'seq-3': 3, 'seq-4': 1 }, photo: 'data:image/png;base64,AA' }, now);
-  assert.equal(words, ['하늘의 꼬마 코딩 소식 (3월 2일)', '푼 문제: 2 / 72', '최근 7일: 2일 동안 약 12분 놀고 5번 풀었어요.', '다음 문제: 순서 3', '여러 번 틀린 문제: 순서 2(4번, 풀었어요), 순서 3(3번)'].join('\n'));
+  assert.equal(words, ['하늘의 꼬마 코딩 소식 (3월 2일)', '푼 문제: 2 / 80', '최근 7일: 2일 동안 약 12분 놀고 5번 풀었어요.', '다음 문제: 순서 3', '여러 번 틀린 문제: 순서 2(4번, 풀었어요), 순서 3(3번)'].join('\n'));
   const all = m.newsWords({ ...m.EMPTY, done: LEVELS.map(l => l.id) }, now);
-  assert.match(all, /^꼬마 코딩 소식[^]*72 \/ 72[^]*아직 놀지 않았어요[^]*모든 문제를 풀었어요!$/);
+  assert.match(all, /^꼬마 코딩 소식[^]*80 \/ 80[^]*아직 놀지 않았어요[^]*모든 문제를 풀었어요!$/);
 });
 
 test('그림 설명: 단계마다 있고, 시연은 말한 대로 움직인다', () => {

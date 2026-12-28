@@ -1,9 +1,9 @@
 import type { Flower } from '../core/rules';
 import type { World } from '../core/world';
 
-/** 지나갈 수 없는 칸. 풀밭에는 덤불·꽃·버섯, 연못에는 연꽃·부들, 나무에는 가지·둥지, 하늘에는 구름·행성, 달에는 바위·수정, 꽃별에는 버섯·덤불, 별의 성에는 탑·보석, 눈나라에는 전나무·눈사람을 섞는다. 공책에는 그리는 글자가 잘 보이게 점만 찍는다. */
+/** 지나갈 수 없는 칸. 풀밭에는 덤불·꽃·버섯, 연못에는 연꽃·부들, 나무에는 가지·둥지, 하늘에는 구름·행성, 달에는 바위·수정, 꽃별에는 버섯·덤불, 별의 성에는 탑·보석, 눈나라에는 전나무·눈사람, 놀이공원에는 천막·대관람차를 섞는다. 공책에는 그리는 글자가 잘 보이게 점만 찍는다. */
 export function Obstacle({ world, pick }: { world: World; pick: number }) {
-  const kinds = world === 'note' ? [Dot] : world === 'snow' ? [Pine, Snowman, Pine] : world === 'castle' ? [Tower, Gem, Tower] : world === 'bloom' ? [Sprig, Dome, Sprig] : world === 'pond' ? [Reeds, Lotus, Reeds] : world === 'tree' ? [Twig, Twig, Nest] : world === 'moon' ? [Rock, Rock, Crystal] : world === 'sky' ? [Cloud, Planet, Cloud] : [Bush, Flowers, Bush, Mushroom];
+  const kinds = world === 'note' ? [Dot] : world === 'snow' ? [Pine, Snowman, Pine] : world === 'fair' ? [Tent, Wheel, Tent] : world === 'castle' ? [Tower, Gem, Tower] : world === 'bloom' ? [Sprig, Dome, Sprig] : world === 'pond' ? [Reeds, Lotus, Reeds] : world === 'tree' ? [Twig, Twig, Nest] : world === 'moon' ? [Rock, Rock, Crystal] : world === 'sky' ? [Cloud, Planet, Cloud] : [Bush, Flowers, Bush, Mushroom];
   const Shape = kinds[pick % kinds.length];
   return <svg viewBox="0 0 80 80" className="obstacle" style={pick % 2 ? { transform: 'scaleX(-1)' } : undefined} aria-hidden="true"><Shape /></svg>;
 }
@@ -84,6 +84,20 @@ const Snowman = () => <>
   <circle cx="40" cy="54" r="21" fill="#fff" stroke="#9fc3da" strokeWidth="3" /><circle cx="40" cy="26" r="15" fill="#fff" stroke="#9fc3da" strokeWidth="3" />
   <circle cx="35" cy="23" r="2.5" fill="#2b1b3d" /><circle cx="46" cy="23" r="2.5" fill="#2b1b3d" /><path d="M40 27l13 3-13 3z" fill="#f0862e" />
   <path d="M27 37q13 7 26 0v6q-13 7-26 0z" fill="#e8383f" /><circle cx="40" cy="53" r="2.5" fill="#2b1b3d" /><circle cx="40" cy="63" r="2.5" fill="#2b1b3d" />
+</>;
+
+/** 놀이공원의 천막과 대관람차. */
+const Tent = () => <>
+  <path d="M14 38h52v32H14z" fill="#fff6fa" /><path d="M14 38h11v32H14zM36 38h8v32h-8zM55 38h11v32H55z" fill="#f0567a" />
+  <path d="M40 10l32 28H8z" fill="#f0567a" /><path d="M40 10l11 28H29z" fill="#fff6fa" /><path d="M32 70q0-17 8-22 8 5 8 22z" fill="#5a3f99" />
+  <path d="M40 12V2" stroke="#5a3f99" strokeWidth="4" strokeLinecap="round" /><path d="M41 1l13 4-13 5z" fill="#ffd23f" />
+</>;
+const CABINS = ['#f0567a', '#ffd23f', '#2f8ab3', '#ff8f6b', '#45c463', '#f0567a'];
+const Wheel = () => <>
+  <path d="M40 38L25 74M40 38l15 36M18 74h44" stroke="#5a3f99" strokeWidth="5" strokeLinecap="round" />
+  <circle cx="40" cy="36" r="24" fill="none" stroke="#fff" strokeWidth="5" />
+  {CABINS.map((fill, i) => <g key={i} transform={`rotate(${i * 60} 40 36)`}><path d="M40 36V12" stroke="#fff" strokeWidth="3" /><circle cx="40" cy="12" r="7.5" fill={fill} /></g>)}
+  <circle cx="40" cy="36" r="6" fill="#5a3f99" />
 </>;
 
 /** 방향을 바꾸는 꽃. 색과 모양이 모두 다르다. */

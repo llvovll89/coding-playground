@@ -6,8 +6,8 @@ import { SayBar, TopBar } from '../components/Chrome';
 import { MedalShape } from '../components/Medal';
 import { StampShape } from '../components/Stamp';
 import { StarShape } from '../components/Stars';
-import { LEVELS, levelsOf, stageOf } from '../core/levels';
-import { canGraduate, NAME_MAX, progressStore, useProgress, type AwardId } from '../core/progress';
+import { levelsOf, stageOf } from '../core/levels';
+import { canGraduate, diplomaCount, NAME_MAX, progressStore, useProgress, type AwardId } from '../core/progress';
 import { WORLD_OF } from '../core/world';
 import { awardHref, fromToday, HOME, replaceRoute, TODAY, useRoute } from '../route';
 
@@ -43,7 +43,7 @@ export function Award({ stage }: { stage: AwardId }) {
           <span className="sr-only">상장에 쓸 이름</span>
           <input value={name} maxLength={NAME_MAX} placeholder="이름을 써 봐!" autoComplete="off" onChange={event => progressStore.set({ name: event.target.value })} />
         </label>
-        <p>위 어린이는 {all ? '꼬마 코딩의' : stageOf(stage).name} 문제 {all ? LEVELS.length : levelsOf(stage).length}개를<br />모두 풀었기에 이 {all ? '졸업장' : '상장'}을 줍니다.</p>
+        <p>위 어린이는 {all ? '꼬마 코딩의' : stageOf(stage).name} 문제 {all ? diplomaCount(progress) : levelsOf(stage).length}개를<br />모두 풀었기에 이 {all ? '졸업장' : '상장'}을 줍니다.</p>
         <p className="paper-day">{day && dateWords(day)}</p>
         <div className="paper-sign"><Character className="size-14" mood="yum" /><b>꼬마 코딩</b><StampShape className="size-14" /></div>
       </article>

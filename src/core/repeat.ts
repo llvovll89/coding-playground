@@ -1,6 +1,7 @@
-import { DIRS, startOf, wins, type Cards, type Dir, type Program } from './engine';
+import { DIRS, startOf, wins, type Card, type Cards, type Dir, type Program } from './engine';
 import { shortest, type Hint } from './hint';
 import type { Level } from './levels';
+import { runTurns, TURNS } from './turns';
 
 /** 카드 한 장, 또는 카드 묶음을 되풀이할 수 있는 가장 큰 수. */
 export const MAX_TIMES = 5;
@@ -27,12 +28,15 @@ export function unroll({ program, times, loops }: Plan): Use[] {
 }
 export const flatten = (plan: Plan): Program => unroll(plan).map(use => plan.program[use.card] as Dir | null);
 
+/** 되풀이해서 별까지 가는지. 빙글빙글 문제는 보는 쪽을 따라간다. */
+export const repeatWins = (level: Level, plan: Plan) => (level.face ? runTurns(level, plan.program, plan.loops).result.end.kind === 'win' : wins(level.rows, flatten(plan)));
+
 const answers = new Map<string, Plan[]>();
 /** 풀리는 카드 묶음을 모두 찾아 둔다. 칸이 적어서 다 해 봐도 금방이다. */
 export function solutions(level: Level): Plan[] {
   const known = answers.get(level.id);
   if (known) return known;
-  if (level.slots > 3) {
+  if (level.slots > 3 && !level.face) {
     // 다 해 보기에는 너무 많다. 길이 한 갈래이므로 이어지는 같은 방향을 한 장으로 묶은 것이 유일한 답이다.
     const program: Dir[] = [], times: number[] = [];
     for (const dir of shortest(level.rows, startOf(level.rows)) ?? []) {
@@ -44,7 +48,8 @@ export function solutions(level: Level): Plan[] {
     return only;
   }
   const counts = Array.from({ length: MAX_TIMES }, (_, i) => i + 1);
-  const cards = DIRS.flatMap(dir => (level.repeat === 'card' ? counts : [1]).map(n => ({ dir, n })));
+  // 빙글빙글 문제는 카드가 세 가지뿐이라 네 장까지도 금방이다.
+  const cards = (level.face ? TURNS : DIRS).flatMap((dir: Card) => (level.repeat === 'card' ? counts : [1]).map(n => ({ dir, n })));
   const found: Plan[] = [];
   let lists: (typeof cards)[] = [[]];
   for (let size = 1; size <= level.slots; size++) {
@@ -53,7 +58,7 @@ export function solutions(level: Level): Plan[] {
       const program = list.map(card => card.dir), times = list.map(card => card.n);
       for (const loops of level.repeat === 'all' ? counts : [1]) {
         const plan = { program, times, loops };
-        if (!wins(level.rows, flatten(plan))) continue;
+        if (!repeatWins(level, plan)) continue;
         found.push(plan);
         break;
       }
@@ -81,7 +86,7 @@ export function findRepeatHint(level: Level, plan: Plan): Hint | null {
   if (!best || distance(plan, best) === 0) return null;
   const { program, times } = plan;
   for (let i = 0; i < best.program.length; i++) {
-    const need = best.program[i] as Dir;
+    const need = best.program[i]!;
     if (i >= program.length) return { kind: 'add', index: i, need };
     if (program[i] !== need) return { kind: 'replace', index: i, need };
     if (times[i] !== best.times[i]) return { kind: times[i] < best.times[i] ? 'more' : 'less', index: i };
