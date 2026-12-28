@@ -94,10 +94,11 @@ iPadOS·iOS 15.4, Chrome 104, Firefox 98부터 놀 수 있습니다. iPadOS 15�
 npm run lint
 npm test
 npm run build
+npm run font            # 글에 새 글자가 생겼을 때. 작은 한글 글꼴을 다시 만듦(빠뜨리면 npm test가 알려 줌)
 npm run check:screens   # build 뒤에 실행. 설치된 Chrome으로 일곱 화면 크기에서 직접 풀어 봄
                         # 2분쯤 걸림. 일부만: npm run check:screens -- phone laptop offline
 npm run check:screens -- safari   # 아이폰·아이패드와 같은 계열의 엔진(WebKit)으로 확인
                         # 없으면 먼저: npx playwright-core install webkit
 ```
 
-글꼴은 Pretendard(SIL Open Font License), 아이콘은 Phosphor Icons(MIT)입니다.
+글꼴은 Pretendard(SIL Open Font License)와 거기서 앱에 쓰는 한글만 담은 `src/font/kkoma-gulja.woff2`(같은 라이선스), 아이콘은 Phosphor Icons(MIT)입니다.

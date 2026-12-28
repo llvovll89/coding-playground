@@ -17,7 +17,8 @@
   --screen: 100vh;
   color-scheme: light;
   /* 글꼴은 하나, 굵기로 나눈다: 읽을 글 600, 누를 것과 제목 800. */
-  font-family: 'Pretendard Variable', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  /* KkomaGulja는 앱에 쓰는 한글만 담은 작은 글꼴(scripts/font.mjs). 없는 글자만 뒤의 큰 글꼴에서 온다. */
+  font-family: 'KkomaGulja', 'Pretendard Variable', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   font-weight: 600;
   letter-spacing: -.01em;
   font-synthesis: none;
