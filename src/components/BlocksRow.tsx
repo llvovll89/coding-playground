@@ -9,9 +9,6 @@ const Blocks = ({ blocks }: { blocks: readonly Block[] }) => (
   <ul>{blocks.map(({ kind, text, inside }, i) => <li key={i} className={`block block-${kind}`}><span>{text}</span>{inside && <Blocks blocks={inside} />}</li>)}</ul>
 );
 
-/** Safari 15.3까지는 창(dialog)이 없어서, 닫아 둔 글이 화면에 그대로 나온다. */
-const CAN_OPEN = 'HTMLDialogElement' in window;
-
 /** 푼 뒤에 놓은 카드를 엔트리·스크래치 같은 글로 보여 준다. 옆에 둘 '다음' 단추를 children으로 받는다. */
 export function BlocksRow({ level, plan, children }: { level: Level; plan: Plan; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -23,7 +20,6 @@ export function BlocksRow({ level, plan, children }: { level: Level; plan: Plan;
     changedAt.current = performance.now();
     dialog.current?.close();
   }
-  if (!CAN_OPEN) return <div className="flex">{children}</div>;
   return (
     <div className="flex gap-2" onClickCapture={event => { if (!dialog.current?.open && tooSoon()) { event.preventDefault(); event.stopPropagation(); } }}>
       {/* 창을 열면 아래의 단추로 초점이 가면서 내려가 있다. 첫 줄부터 읽도록 맨 위로 올린다. */}

@@ -23,7 +23,7 @@ function offline(): Plugin {
 
 const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }
 
-/** 물려받은 옛 태블릿에서도 열리게 한다. 적지 않으면 Vite를 올릴 때마다 기본값이 새 브라우저로 올라간다(Vite 8은 Safari 16.4부터). */
+/** 물려받은 옛 태블릿에서도 열리게 한다. 놀 수 있는 것은 Safari 15.4, Chrome 104부터이고, 그보다 옛것에는 업데이트 안내(OldDevice.tsx)만 나온다. 그 안내라도 나오도록 더 낮게 적는다. 적지 않으면 Vite를 올릴 때마다 기본값이 새 브라우저로 올라간다(Vite 8은 Safari 16.4부터). */
 const BROWSERS = ['es2020', 'chrome87', 'edge88', 'firefox78', 'safari14']
 
 export default defineConfig({

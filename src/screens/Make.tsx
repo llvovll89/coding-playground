@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import { PlayIcon } from '@phosphor-icons/react/dist/icons/Play';
 import { playSound } from '../audio/sound';
+import { BoardFit } from '../components/BoardFit';
 import { Apple, Character } from '../components/Character';
 import { SayBar, TopBar } from '../components/Chrome';
 import { Burrow, Obstacle } from '../components/Scenery';
@@ -84,7 +85,7 @@ export function Make({ id }: { id: string }) {
   return (
     <main className="world world-garden" onClickCapture={event => { if ((event.target as Element).closest('a')) keepDraft(); }}><div className="play">
       <TopBar title="내 길 만들기" />
-      <div className="board-fit">
+      <BoardFit>
         <div className="board making" style={{ '--cols': rows[0].length, '--rows': rows.length } as CSSProperties}>
           {rows.flatMap((row, r) => [...row].map((cell, c) => (
             <button
@@ -98,7 +99,7 @@ export function Make({ id }: { id: string }) {
             </button>
           )))}
         </div>
-      </div>
+      </BoardFit>
       <section className="desk">
         <SayBar text={say} />
         <div className="tools" role="group" aria-label="무엇을 놓을까">

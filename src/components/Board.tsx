@@ -5,6 +5,7 @@ import { applesLeft, DIR_NAME, same, startOf } from '../core/engine';
 import { facing } from '../core/turns';
 import { isFlower } from '../core/rules';
 import type { World } from '../core/world';
+import { BoardFit } from './BoardFit';
 import { Apple, Character } from './Character';
 import { TURN } from './CommandCard';
 import { Burrow, FlowerShape, Obstacle } from './Scenery';
@@ -39,7 +40,7 @@ export function Board({ world, rows, at, trail = [], look, angle, bump, stuck, w
   const passed = (cell: Pos) => trail.some(step => same(step.at, cell));
   const apples = applesLeft(rows, [...trail.map(step => step.at), at]);
   return (
-    <div className="board-fit">
+    <BoardFit>
       <div className="board" role={onPick ? 'group' : 'img'} aria-label={onPick ? '지렁이가 도착할 칸 고르기' : angle === undefined ? '지렁이가 별까지 가는 길' : `지렁이가 별까지 가는 길, 지렁이는 ${DIR_NAME[facing(angle)]}쪽을 봐요`.replace('쪽쪽', '쪽')} style={{ '--cols': rows[0].length, '--rows': rows.length } as CSSProperties}>
         {rows.flatMap((row, r) => [...row].map((cell, c) => {
           const here = { r, c };
@@ -66,6 +67,6 @@ export function Board({ world, rows, at, trail = [], look, angle, bump, stuck, w
           {won && <span className="burst" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map(i => <StarShape key={i} />)}</span>}
         </div>
       </div>
-    </div>
+    </BoardFit>
   );
 }

@@ -35,7 +35,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 // 화면이나 갈래 이름을 주면 그것만 본다: npm run check:screens -- phone laptop offline
 const wanted = process.argv.slice(2);
 const views = VIEWS.filter((view, _, all) => !all.some(({ name }) => wanted.includes(name)) || wanted.includes(view.name));
-const PARTS = { lessons: '그림 설명', rules: '만약에·깜짝·모자', advanced: '반복·만들기', cards: '내 카드·놀이·어른 화면', reading: '맞혀 보기·사과·도장', basic: '기본', together: '그리기·둘이서·상장', daily: '한 칸씩·오늘의 놀이·옮기기', graduate: '졸업', rest: '쉬는 시간·소식', kids: '함께 쓰는 아이', offline: '오프라인' };
+const PARTS = { lessons: '그림 설명', rules: '만약에·깜짝·모자', advanced: '반복·만들기', cards: '내 카드·놀이·어른 화면', reading: '맞혀 보기·사과·도장', basic: '기본', together: '그리기·둘이서·상장', daily: '한 칸씩·오늘의 놀이·옮기기', graduate: '졸업', rest: '쉬는 시간·소식', kids: '함께 쓰는 아이', offline: '오프라인', oldDevice: '옛 기기' };
 // 오래 걸리는 갈래부터 늘어놓아야 마지막에 하나만 남아 기다리는 일이 없다. 오프라인은 화면 크기와 상관없어 한 번만 한다.
 const jobs = Object.keys(PARTS).filter((part, _, all) => !all.some(name => wanted.includes(name)) || wanted.includes(part)).flatMap(part => views.filter(view => part !== 'offline' || view === views[0]).map(view => ({ view, part })));
 
@@ -177,7 +177,7 @@ async function check({ name, width, height, touch }, part) {
   });
 
   /** 화면마다 여러 갈래를 따로 열어 동시에 돌린다. 저장소가 달라서 서로 영향을 주지 않는다. */
-  await { lessons, basic, advanced, rules, reading, cards, together, daily, graduate, rest, kids, offline }[part]();
+  await { lessons, basic, advanced, rules, reading, cards, together, daily, graduate, rest, kids, offline, oldDevice }[part]();
   assert.deepEqual(errors, []);
   assert.deepEqual([...hard], [], '누르기 어려운 단추');
   await context.close();
@@ -555,6 +555,28 @@ async function check({ name, width, height, touch }, part) {
     // 어른 화면: 막혔던 문제
     await page.goto(`${base}#/grownup`);
     await page.getByText('내 카드 8: 3번 틀리고 풀었어요').waitFor(); await fits('어른 화면'); await page.screenshot({ path: `output/${name}-38-grownup.png`, fullPage: true });
+  }
+
+  /** 칸 크기를 재는 단위(cqw)나 화면 높이 단위(dvh)를 모르는 기기에서도 판이 자리에 꼭 맞고 끝까지 풀린다. */
+  async function oldDevice() {
+    const DEVICES = { 'Safari 15': { cq: false, dvh: true }, 'Chrome 106': { cq: true, dvh: false }, 'Chrome 104': { cq: false, dvh: false } };
+    let device;
+    await page.route('**/assets/*.css', async route => {
+      let body = await (await fetch(route.request().url())).text();
+      if (!device.cq) body = body.replace(/([\d.]+)cq(w|h)/g, '$1zz$2').replaceAll('container-type:', 'x-container-type:');
+      if (!device.dvh) body = body.replaceAll('dvh', 'zzvh');
+      await route.fulfill({ contentType: 'text/css', body: body.replace(/(overflow(?:-x)?: ?)clip/g, '$1zzclip') });
+    });
+    await page.addInitScript(touch => { const real = CSS.supports.bind(CSS); CSS.supports = (...query) => !(sessionStorage.noCq && query.join().includes('cqw')) && real(...query); localStorage.setItem('kids-coding:progress-v1', JSON.stringify({ input: touch ? 'touch' : 'mouse', unlockAll: true, lessons: ['seq', 'sense'] })); }, touch);
+    const snug = async label => { const box = await page.evaluate(() => { const b = document.querySelector('.board').getBoundingClientRect(), f = document.querySelector('.board-fit').getBoundingClientRect(); return { cq: getComputedStyle(document.querySelector('.board-fit')).containerType, fits: b.width <= f.width + 1 && b.height <= f.height + 1 }; }); assert.deepEqual(box, { cq: device.cq ? 'size' : 'normal', fits: true }, label); await fits(label, true); };
+    for (const [name, has] of Object.entries(DEVICES)) {
+      device = has;
+      await page.goto(`${base}favicon.svg`); await page.evaluate(cq => { if (cq) sessionStorage.removeItem('noCq'); else sessionStorage.noCq = '1'; }, has.cq);
+      for (const id of ['play/sense-7', 'make', 'play/seq-2']) { await page.goto(`${base}#/${id}`); await page.locator('.board').waitFor(); await page.waitForTimeout(300); await snug(`${name} ${id}`); }
+      for (let i = 0; i < 2; i++) await card('오른쪽');
+      await press(button('출발')); await says('별을 먹었어'); await snug(`${name} 성공`);
+    }
+    await shot('70-old-device');
   }
 
   async function together() {
