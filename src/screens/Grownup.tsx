@@ -9,6 +9,7 @@ import { REST_CHOICES } from '../core/rest';
 import { DAILY_GOAL } from '../core/stamps';
 import { kidName, useKids } from '../core/kids';
 import { useInstall } from '../pwa';
+import { PAPER } from '../route';
 import { EMPTY, MAKE_OPENS_AFTER, STUCK, progressStore, starsIn, stuckLevels, useProgress } from '../core/progress';
 
 const GUIDE = [
@@ -71,6 +72,11 @@ export function Grownup() {
       <Kids />
       <News />
       <SendMaps />
+      <section>
+        <h2>종이로 놀기</h2>
+        <p>화면 없이 할 수 있는 활동지입니다. A4 한 장에 길과 오려 쓰는 카드가 들어 있고, 누를 때마다 새 길을 뽑을 수 있습니다.</p>
+        <a href={PAPER} className="plain-button">활동지 보기</a>
+      </section>
       <section>
         <h2>앱처럼 쓰기</h2>
         <p>홈 화면에 두면 아이콘을 눌러 바로 열 수 있고, 인터넷이 없어도 됩니다.</p>

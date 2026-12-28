@@ -502,11 +502,43 @@ a.stone:active { transform: translateY(4px); }
 .paper-sign { display: flex; align-items: center; gap: 8px; font-size: 23px; font-weight: 800; }
 .award-desk .big-button { font-size: 20px; }
 @media (min-width: 700px) and (min-height: 700px) { .award { padding-bottom: 20px; } }
+/* ---------- 종이로 놀기 ---------- */
+/* 종이에서는 --u가 1cm다. 화면에서는 같은 모양을 폭에 맞춰 줄인다. 잉크를 아끼려고 색은 테두리에만 쓴다. */
+.paper-page { max-width: 780px; margin: 0 auto; display: grid; gap: 14px; padding: max(10px, env(safe-area-inset-top)) env(safe-area-inset-right) max(20px, env(safe-area-inset-bottom)) env(safe-area-inset-left); }
+.paper-desk { display: flex; gap: 8px; border-radius: 26px; padding: 12px; width: calc(100% - 24px); }
+.paper-desk .big-button { font-size: 20px; }
+.sheet { --u: min(1cm, (100vw - 24px) / 19.4); justify-self: center; width: calc(var(--u) * 19.4); padding: calc(var(--u) * .7); display: grid; gap: calc(var(--u) * .45); background: #fff; color: var(--ink); font-size: calc(var(--u) * .42); line-height: 1.5; }
+.sheet header { display: flex; justify-content: space-between; align-items: end; gap: calc(var(--u) * .6); }
+.sheet h2 { font-size: calc(var(--u) * .82); font-weight: 900; line-height: 1.2; letter-spacing: -.04em; }
+.sheet header span { flex: none; width: calc(var(--u) * 5.4); border-bottom: 2px solid var(--ink); }
+.sheet ol { list-style: decimal; padding-left: 1.5em; }
+.sheet-play { display: flex; justify-content: space-between; }
+.sheet-map { display: grid; grid-template-columns: repeat(4, calc(var(--u) * 2.6)); grid-auto-rows: calc(var(--u) * 2.6); }
+.sheet-map > div { display: grid; place-items: center; }
+.sheet-map svg { width: 78%; }
+.sheet-path { margin: 3%; border: 2px solid #8a7a9c; border-radius: 20%; }
+.sheet-path b { font-weight: 800; }
+.sheet-slots { align-self: center; display: grid; grid-template-columns: repeat(2, calc(var(--u) * 2.7)); grid-auto-rows: calc(var(--u) * 2.7); gap: calc(var(--u) * .2); }
+.sheet-slots span { display: grid; place-items: center; border: 2px dashed #8a7a9c; border-radius: 18%; color: #75658c; font-size: calc(var(--u) * .9); font-weight: 800; }
+.sheet-cut { display: flex; align-items: center; gap: .6em; font-weight: 700; }
+.sheet-cut::before, .sheet-cut::after { content: ''; flex: 1; border-top: 2px dashed var(--ink); }
+.sheet-cards { justify-self: center; display: grid; grid-template-columns: repeat(6, calc(var(--u) * 2.6)); grid-auto-rows: calc(var(--u) * 2.6); gap: calc(var(--u) * .2); }
+.sheet-cards > div { display: grid; place-content: center; justify-items: center; border: calc(var(--u) * .16) solid var(--face); border-radius: 16%; }
+.sheet-cards .card-arrow { width: calc(var(--u) * 1.3); height: calc(var(--u) * 1.3); }
+.sheet-cards .card-name { display: block; font-size: calc(var(--u) * .46); font-weight: 800; }
+/* 길 한 칸보다 작아야 올려놓았을 때 옆 칸을 가리지 않는다. */
+.sheet-cards .sheet-worm { place-self: center; width: calc(var(--u) * 2.2); height: calc(var(--u) * 2.2); border: 2px dashed #8a7a9c; }
+.sheet-worm > * { width: calc(var(--u) * 1.9); height: calc(var(--u) * 1.9); }
+
 @page { margin: 12mm; }
+/* 활동지는 세로로만 한 장에 들어간다. 인쇄 창이 가로로 되어 있어도 세로로 뽑는다. */
+@page sheet { size: portrait; margin: 12mm; }
 @media print {
   body, .world { background: none; min-height: 0; }
   .award { display: block; min-height: 0; padding: 0; }
-  .top-bar, .award-desk, .star-rain { display: none; }
+  .top-bar, .award-desk, .paper-desk, .star-rain { display: none; }
+  .paper-page { display: block; padding: 0; }
+  .sheet { page: sheet; --u: 1cm; width: 18cm; margin: 0 auto; padding: 0; break-inside: avoid; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .paper { margin: 20px; padding: 60px 30px; gap: 26px; font-size: 26px; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .paper input { outline: none; }
   .paper input::placeholder { color: transparent; }

@@ -11,6 +11,7 @@ import { Guess } from './screens/Guess';
 import { Home } from './screens/Home';
 import { Lesson } from './screens/Lesson';
 import { Make } from './screens/Make';
+import { Paper } from './screens/Paper';
 import { Practice } from './screens/Practice';
 import { Rest } from './screens/Rest';
 import { Today } from './screens/Today';
@@ -27,6 +28,7 @@ export default function App() {
   const resting = useResting();
 
   if (page === 'grownup') return <Grownup />;
+  if (page === 'paper') return <Paper />;
   // 상장은 막지 않는다. 깜짝 문제와 둘이서는 몇 번째인지 잃지 않도록 그 화면 안에서 쉰다.
   if (resting && page !== 'award' && page !== 'surprise' && page !== 'pair') return <Rest />;
   if (page === 'make' && isMakeOpen(progress)) return <Make key={id} id={id} />;

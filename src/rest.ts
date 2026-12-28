@@ -50,7 +50,7 @@ export const useResting = () => useSyncExternalStore(listener => { listeners.add
 progressStore.subscribe(() => { if (start !== null && !progressStore.get().restAfter) endRest(); });
 
 /** 어른이 보는 화면과 상장은 놀이로 치지 않고, 그 앞에서 막지도 않는다. */
-const aside = () => /^#\/(grownup|award)/.test(window.location.hash);
+const aside = () => /^#\/(grownup|award|paper)/.test(window.location.hash);
 
 // 화면이 새로 그려지기 전에 정해야 다음 문제가 잠깐 비치거나 읽히지 않는다. 그래서 컴포넌트보다 먼저 듣는다.
 if (typeof window !== 'undefined') {
@@ -58,7 +58,8 @@ if (typeof window !== 'undefined') {
   let wasAside = aside();
   window.addEventListener('hashchange', () => {
     saveTime();
-    if (wasAside) clock = skipPlay(clock, Date.now());
+    // 어른 화면에서 활동지로 가는 것처럼 놀이 밖에서 옮길 때는 그대로 둔다. 다시 세면 오래 비운 것을 모른다.
+    if (wasAside && !aside()) clock = skipPlay(clock, Date.now());
     wasAside = aside();
     if (!wasAside) offerRest();
   });

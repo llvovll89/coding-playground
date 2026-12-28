@@ -8,6 +8,7 @@ export const SURPRISE = '#/surprise';
 export const PAIR = '#/pair';
 export const awardHref = (stage: string) => `#/award/${stage}`;
 export const TODAY = '#/today';
+export const PAPER = '#/paper';
 export const learnHref = (stage: string) => `#/learn/${stage}`;
 /** 오늘의 놀이에서 연 문제. 풀고 나면 다음 문제 대신 오늘의 놀이로 돌아간다. */
 export const fromToday = (href: string) => `${href}/today`;

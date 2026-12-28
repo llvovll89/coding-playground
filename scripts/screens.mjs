@@ -572,6 +572,15 @@ async function check({ name, width, height, touch }, part) {
     // 어른 화면: 막혔던 문제
     await page.goto(`${base}#/grownup`);
     await page.getByText('내 카드 8: 3번 틀리고 풀었어요').waitFor(); await fits('어른 화면'); await page.screenshot({ path: `output/${name}-38-grownup.png`, fullPage: true });
+    // 활동지: 누를 때마다 새 길이 나오고 종이 한 장에 들어간다
+    await page.evaluate(() => { window.printed = 0; window.print = () => { window.printed++; }; });
+    await press(page.getByRole('link', { name: '활동지 보기' })); await page.getByRole('heading', { name: '종이로 놀기' }).waitFor(); await fits('활동지'); await page.screenshot({ path: `output/${name}-39-paper.png`, fullPage: true });
+    await page.waitForTimeout(650); await press(button('종이로 뽑기')); assert.equal(await page.evaluate(() => window.printed), 1);
+    const sheetMap = () => page.locator('.sheet-map').innerHTML(); const firstMap = await sheetMap();
+    for (let i = 0; i < 5 && await sheetMap() === firstMap; i++) await press(button('다른 길'));
+    assert.notEqual(await sheetMap(), firstMap, '다른 길'); assert.equal(await page.locator('.sheet-cards > div').count(), 17);
+    assert.ok(await page.evaluate(() => document.querySelector('.sheet-worm').offsetWidth < document.querySelector('.sheet-path').offsetWidth), '지렁이 말이 길 한 칸보다 작다');
+    for (const landscape of SAFARI ? [] : [false, true]) assert.equal((await page.pdf({ format: 'A4', landscape, preferCSSPageSize: true })).toString('latin1').match(/\/Type\s*\/Page[^s]/g).length, 1, `활동지는 한 장 ${landscape ? '가로' : '세로'}`);
   }
 
   /** 칸 크기를 재는 단위(cqw)나 화면 높이 단위(dvh)를 모르는 기기에서도 판이 자리에 꼭 맞고 끝까지 풀린다. */
@@ -845,6 +854,9 @@ async function check({ name, width, height, touch }, part) {
     // 오래 비운 뒤에는, 누르지 않고 화면만 바뀌어도 나오지 않는다
     await page.goto(`${base}#/play/seq-1`); await title('순서 1').waitFor(); await playFor(16); await page.goto(`${base}#/grownup`); await title('어른 화면').waitFor();
     await skip(6 * 60_000); await page.goto(`${base}#/play/seq-2`); await title('순서 2').waitFor();
+    // 비운 동안 어른 화면에서 활동지로 옮겨 가도 마찬가지다
+    await page.goto(`${base}#/play/seq-1`); await title('순서 1').waitFor(); await playFor(16); await page.goto(`${base}#/grownup`); await title('어른 화면').waitFor(); await skip(3 * 60_000);
+    await page.goto(`${base}#/paper`); await title('종이로 놀기').waitFor(); await skip(3 * 60_000); await page.goto(`${base}#/play/seq-2`); await title('순서 2').waitFor();
 
     // 어른 화면을 보는 동안은 논 시간에 넣지 않는다
     const logged = () => page.evaluate(() => JSON.parse(localStorage.getItem('kids-coding:progress-v1')).log.reduce((sum, { ms }) => sum + ms, 0));
