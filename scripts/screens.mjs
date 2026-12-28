@@ -535,6 +535,15 @@ async function check({ name, width, height, touch }, part) {
     await press(button('출발')); await page.getByRole('img', { name: /되풀이, ([5-9]|1\d)바퀴째/ }).waitFor(); await shot('63-sense7-run');
     // 기기가 바쁘면 마흔 걸음이 넘는 실행은 9초를 넘기기도 한다
     await says('별을 먹었어', 20_000); assert.equal(await page.locator('.trace').count(), 12, '앞으로 카드마다 몸통 하나'); await fits('길 찾기 성공', true); await shot('64-sense7-won');
+    // 글로 보기: 첫 줄부터 보이고, 닫는 단추도 늘 보인다
+    await page.waitForTimeout(650); await press(button('글로 보기')); const blocks = page.getByRole('dialog', { name: '카드를 글로 쓰면' }); await blocks.waitFor();
+    assert.deepEqual(await blocks.locator('.block > span').allTextContents(), ['출발을 눌렀을 때', '별에 닿을 때까지 되풀이하기', '앞으로 한 칸 가기', '만약 앞이 막혔다면', '왼쪽으로 돌기', '만약 앞이 막혔다면', '오른쪽으로 돌기', '만약 앞이 막혔다면', '오른쪽으로 돌기']);
+    const seen = await page.evaluate(() => { const d = document.querySelector('dialog[open]'), box = el => el.getBoundingClientRect(); return { title: box(d.querySelector('h2')).top >= box(d).top, close: box(d.querySelector('.go-button')).bottom <= box(d).bottom, wide: d.scrollWidth <= d.clientWidth }; });
+    assert.deepEqual(seen, { title: true, close: true, wide: true }, '글로 보기 창'); await fits('글로 보기'); await shot('65-blocks');
+    // 두 번 눌러도 열자마자 닫히지 않고, 닫자마자 다음 문제로 넘어가지 않는다
+    await page.waitForTimeout(650); await press(button('좋아!')); await blocks.waitFor({ state: 'hidden' }); await page.evaluate(() => document.querySelector('.next-button').click()); await page.waitForTimeout(100); assert.ok(page.url().endsWith('#/play/sense-7'), '닫자마자 다음으로 넘어감');
+    await page.waitForTimeout(650); await page.evaluate(() => { document.querySelector('.blocks-button').click(); document.querySelector('dialog[open]').click(); }); await page.waitForTimeout(100); assert.ok(await blocks.isVisible(), '열자마자 닫힘');
+    await page.waitForTimeout(650); await page.evaluate(() => document.querySelector('dialog[open]').click()); await blocks.waitFor({ state: 'hidden' });
 
     // 홈: 놀이 단추가 늘 보이고, 맨 아래까지 내려도 다른 단추를 가리지 않는다
     await page.goto(`${base}#/`); await mapReady('놀이 단추 홈'); await shot('36-home');

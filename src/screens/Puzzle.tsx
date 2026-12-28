@@ -9,6 +9,7 @@ import { StopIcon } from '@phosphor-icons/react/dist/icons/Stop';
 import { useAfterGo } from '../afterGo';
 import { useAfterSteps } from '../afterSteps';
 import { playNote, playSound } from '../audio/sound';
+import { BlocksRow } from '../components/BlocksRow';
 import { NewHat } from '../components/NewHat';
 import { Apple } from '../components/Character';
 import { Board } from '../components/Board';
@@ -171,9 +172,11 @@ export function Puzzle({ level, surprise }: { level: Level; surprise?: { number:
           onUnloop={() => { playSound('remove'); dispatch({ type: 'unloop' }); }}
         />
         <NewHat show={won} />
-        {won && surprise && !today ? (
-          <button type="button" className="big-button next-button" autoFocus onClick={surprise.onNext}>또 다른 길<ArrowFatRightIcon weight="fill" aria-hidden="true" /></button>
-        ) : won ? <NextButton id={level.id} /> : (
+        {won ? (
+          <BlocksRow level={level} plan={state}>
+            {surprise && !today ? <button type="button" className="big-button next-button" autoFocus onClick={surprise.onNext}>또 다른 길<ArrowFatRightIcon weight="fill" aria-hidden="true" /></button> : <NextButton id={level.id} />}
+          </BlocksRow>
+        ) : (
           <>
             <div className={`commands ${mine?.kind === 'use' ? 'with-me' : face ? 'with-turns' : ''}`}>
               {(mine?.kind === 'use' ? [...DIRS, 'me' as const] : face ? turnCards(level) : DIRS).map(card => <CommandCard key={card} card={card} inside={inside} disabled={running} glow={showCard && 'need' in hint && hint.need === card} pointed={guide === 'card' && card === 'right'} onPick={pick} />)}

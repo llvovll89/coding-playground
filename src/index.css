@@ -390,6 +390,19 @@ button.cell:active::before { filter: brightness(.94); }
 .tool { --face: #ece6f5; }
 .tool[aria-pressed='true'] { --face: var(--star); outline: 4px solid var(--ink); outline-offset: -1px; }
 .tool .obstacle, .tool-art { width: 38px; height: 38px; }
+/* 놓은 카드를 글로 쓴 블록. 왼쪽 띠가 어디까지 안에 드는지 보여 준다. */
+.blocks-button { flex: none; padding: 0 12px; font-size: 19px; --face: #ece6f5; }
+.blocks-button svg { font-size: 24px; }
+.blocks-title { font-size: 24px; font-weight: 800; }
+/* 글이 길어 창을 밀어 올려 볼 때도 닫는 단추는 남는다. */
+.picker .blocks-close { position: sticky; bottom: 12px; }
+.blocks { display: grid; gap: 10px; }
+.blocks ul { display: grid; gap: 5px; }
+.block { border-left: 8px solid var(--face); border-radius: 12px; background: color-mix(in srgb, var(--face) 22%, #fff); }
+.block > span { display: block; padding: 7px 10px; border-radius: 4px 10px 10px 4px; background: var(--face); font-weight: 800; }
+.block > ul { padding: 5px 0 5px 6px; }
+.block-start { --face: #8fe0a2; } .block-go { --face: #5fd3b4; } .block-turn { --face: #cbb2f7; } .block-loop { --face: #ff9db3; } .block-if { --face: #ffcb3d; } .block-mine { --face: #f0b4d3; }
+
 /* '막히면' 카드로 푸는 길로 바꾸는 단추. 화면이 낮아도 이름을 남겨 무엇인지 알 수 있게 한다. */
 .sense-tool { flex: none; width: 84px; height: var(--tap); margin-left: 12px; }
 .sense-tool .card-name { display: block; }

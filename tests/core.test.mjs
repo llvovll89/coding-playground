@@ -4,7 +4,7 @@ import { loadBundle } from './bundle.mjs';
 
 const m = await loadBundle(`
   export * from './src/core/engine'; export * from './src/core/hint'; export * from './src/core/levels';
-  export * from './src/core/puzzle'; export * from './src/core/progress'; export * from './src/core/kids'; export * from './src/core/practice'; export * from './src/core/map'; export * from './src/core/repeat'; export * from './src/core/custom'; export * from './src/core/rules'; export * from './src/core/hats'; export * from './src/core/stamps'; export * from './src/core/guess'; export * from './src/core/mine'; export * from './src/core/daily'; export * from './src/core/backup'; export * from './src/core/turns'; export * from './src/core/colors'; export * from './src/core/rest'; export * from './src/core/log'; export * from './src/core/news'; export * from './src/core/lessons'; export * from './src/core/surprise'; export * from './src/core/pace';
+  export * from './src/core/puzzle'; export * from './src/core/progress'; export * from './src/core/kids'; export * from './src/core/practice'; export * from './src/core/map'; export * from './src/core/repeat'; export * from './src/core/custom'; export * from './src/core/rules'; export * from './src/core/hats'; export * from './src/core/stamps'; export * from './src/core/guess'; export * from './src/core/mine'; export * from './src/core/daily'; export * from './src/core/backup'; export * from './src/core/turns'; export * from './src/core/blocks'; export * from './src/core/colors'; export * from './src/core/rest'; export * from './src/core/log'; export * from './src/core/news'; export * from './src/core/lessons'; export * from './src/core/surprise'; export * from './src/core/pace';
 `);
 const { LEVELS, DIRS } = m;
 /** 화살표 카드를 하나씩 놓는 문제. */
@@ -922,4 +922,50 @@ test('그림 설명: 처음 만나는 단계에서만 저절로 나온다', () =
   assert.equal(m.needsLesson('loop', { ...m.EMPTY, lessons: ['seq'] }), true);
   assert.deepEqual(m.parseProgress('{"lessons":["loop","x","seq","seq",3]}').lessons, ['seq', 'loop']);
   assert.deepEqual(['{"lessons":"seq"}', '{}'].map(raw => m.parseProgress(raw).lessons), [[], []]);
+});
+
+/** 글로 쓴 블록을 글자만 보고 그대로 실행한다. 카드로 실행한 것과 견주려고 앱의 실행 규칙을 쓰지 않는다. */
+function runBlocks(level, blocks) {
+  const DELTA = { 위: [-1, 0], 아래: [1, 0], 왼쪽: [0, -1], 오른쪽: [0, 1] }, ROUND = ['위', '오른쪽', '아래', '왼쪽'];
+  const mine = blocks.find(block => block.text === '내 카드가 하는 일')?.inside;
+  let { r, c } = m.startOf(level.rows), look = { up: '위', right: '오른쪽', down: '아래', left: '왼쪽' }[level.face];
+  const at = (y, x) => level.rows[y]?.[x], left = new Set(m.applesOf(level.rows).map(apple => `${apple.r},${apple.c}`));
+  let won = false, crashed = false, steps = 0;
+  const go = dir => { const [y, x] = DELTA[dir]; if ((at(r + y, c + x) ?? '#') === '#') { crashed = true; return; } r += y; c += x; left.delete(`${r},${c}`); won = at(r, c) === '*' && !left.size; };
+  const run = list => { for (const { text, inside } of list) { if (won || crashed || ++steps > 500) return; act(text, inside); } };
+  function act(text, inside) {
+    let found;
+    if (text === '앞으로 한 칸 가기') go(look);
+    else if ((found = text.match(/^(위|아래|왼쪽|오른쪽)(?:으)?로 한 칸 가기$/))) go(found[1]);
+    else if ((found = text.match(/^(왼쪽|오른쪽)으로 돌기$/))) look = ROUND[(ROUND.indexOf(look) + (found[1] === '왼쪽' ? 3 : 1)) % 4];
+    else if ((found = text.match(/^(위|아래|왼|오른)쪽 보기$/))) look = ROUND.find(name => name.startsWith(found[1]));
+    else if ((found = text.match(/^(\d)번 되풀이하기$/))) for (let i = 0; i < Number(found[1]); i++) run(inside);
+    else if (/^(사과를 다 먹고 )?별에 닿을 때까지 되풀이하기$/.test(text)) { assert.equal(text.startsWith('사과'), m.applesOf(level.rows).length > 0); while (!won && !crashed && steps < 500) run(inside); }
+    else if (text === '만약 앞이 막혔다면') { const [y, x] = DELTA[look]; if ((at(r + y, c + x) ?? '#') === '#') run(inside); }
+    else if ((found = text.match(/^만약 (빨간|파란|하얀) 꽃을 만났다면$/))) { if (at(r, c) === { 빨간: 'r', 파란: 'b', 하얀: 'w' }[found[1]]) run(inside); }
+    else if (text === '내 카드 하기') run(mine);
+    else assert.fail(`모르는 블록: ${text}`);
+  }
+  assert.equal(blocks[0].text, '출발을 눌렀을 때');
+  run(blocks[0].inside);
+  return won;
+}
+
+test('카드를 글로 쓴 것을 그대로 따라 하면 별에 닿는다', () => {
+  let seed = 3;
+  const random = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
+  const mixed = m.MIXES.flatMap(mix => Array.from({ length: 20 }, (_, i) => m.mixedLevel(mix, i, random)));
+  const mine = DIRS.map(face => m.getLevel(m.mapId(m.BLANK_MAP, face)));
+  const kinds = new Set();
+  const look = blocks => blocks.forEach(({ kind, inside = [] }) => { kinds.add(kind); look(inside); });
+  for (const level of [...LEVELS.filter(l => l.stage !== 'guess'), ...mixed, ...mine, m.getLevel(m.mapId(m.BLANK_MAP))]) {
+    const blocks = m.toBlocks(level, m.answerOf(level));
+    look(blocks);
+    assert.ok(runBlocks(level, blocks), `${level.id} ${JSON.stringify(blocks)}`);
+  }
+  assert.deepEqual([...kinds].sort(), ['go', 'if', 'loop', 'mine', 'start', 'turn']);
+  // 한 번만 하는 것에는 되풀이를 쓰지 않는다
+  assert.deepEqual(m.toBlocks(m.getLevel('loop-2'), { program: ['down', 'right'], times: [3, 1], loops: 1 })[0].inside.map(block => block.text), ['3번 되풀이하기', '오른쪽으로 한 칸 가기']);
+  // 틀린 카드는 틀린 대로 쓴다
+  assert.ok(!runBlocks(m.getLevel('sense-1'), m.toBlocks(m.getLevel('sense-1'), { program: ['go', 'ifL'], times: [1, 1], loops: 1 })));
 });
