@@ -101,4 +101,6 @@ npm run check:screens -- safari   # 아이폰·아이패드와 같은 계열의 
                         # 없으면 먼저: npx playwright-core install webkit
 ```
 
+lint, 단위 테스트, 빌드는 `main`에 push하거나 PR을 열 때 GitHub에서도 돕니다(`.github/workflows/check.yml`). 화면 확인은 오래 걸려서 넣지 않았으니 올리기 전에 직접 돌립니다.
+
 글꼴은 Pretendard(SIL Open Font License)와 거기서 앱에 쓰는 한글만 담은 `src/font/kkoma-gulja.woff2`(같은 라이선스), 아이콘은 Phosphor Icons(MIT)입니다.
