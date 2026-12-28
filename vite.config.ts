@@ -23,7 +23,11 @@ function offline(): Plugin {
 
 const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }
 
+/** 물려받은 옛 태블릿에서도 열리게 한다. 적지 않으면 Vite를 올릴 때마다 기본값이 새 브라우저로 올라간다(Vite 8은 Safari 16.4부터). */
+const BROWSERS = ['es2020', 'chrome87', 'edge88', 'firefox78', 'safari14']
+
 export default defineConfig({
+  build: { target: BROWSERS },
   define: { 'import.meta.env.VITE_VERSION': JSON.stringify(version) },
   plugins: [react(), tailwindcss(), offline()],
 })
