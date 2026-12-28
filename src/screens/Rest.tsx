@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { PlayIcon } from '@phosphor-icons/react/dist/icons/Play';
+import { useArrive } from '../arrive';
 import { Character } from '../components/Character';
 import { SayBar } from '../components/Chrome';
 import { StarShape } from '../components/Stars';
@@ -12,6 +13,7 @@ const litNow = () => Math.min(REST_STARS, Math.floor(restedFor() / (REST_MS / RE
 export function Rest() {
   const [lit, setLit] = useState(litNow);
   const done = lit >= REST_STARS;
+  const heading = useArrive('쉬는 시간');
   useLayoutEffect(() => { window.scrollTo(0, 0); }, []);
   useEffect(() => {
     if (done) return;
@@ -20,7 +22,7 @@ export function Rest() {
   }, [done]);
   return (
     <main className="world world-moon"><div className="play">
-      <header className="top-bar"><h1 className="title">쉬는 시간</h1></header>
+      <header className="top-bar"><h1 ref={heading} tabIndex={-1} className="title">쉬는 시간</h1></header>
       <div className="night" role="img" aria-label={`별 ${REST_STARS}개 중 ${lit}개가 떴어요`}>
         <div className="night-stars">{Array.from({ length: REST_STARS }, (_, i) => <StarShape key={i} className={i < lit ? 'lit' : ''} />)}</div>
         <Character className="night-worm" mood={done ? 'yum' : 'sleepy'} />

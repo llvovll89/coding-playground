@@ -106,11 +106,18 @@ export function Puzzle({ level, surprise }: { level: Level; surprise?: { number:
     dispatch({ type: 'card', dir });
   }
 
-  // 키보드가 있으면 화살표 키로도 카드를 놓는다.
+  // 키보드가 있으면 화살표 키로도 카드를 놓고 Enter로 출발한다. 단추에 초점이 있을 때의 Enter는 그 단추를 누르는 것이다.
   useEffect(() => {
     if (running || won || help) return;
+    // 문제가 막 열렸거나 실행이 막 끝났을 때의 Enter는 '다음'이나 '한 칸 더'를 빠르게 누르던 것이라 버린다.
+    const ready = performance.now() + 600;
     function onKey(event: KeyboardEvent) {
       if (event.ctrlKey || event.altKey || event.metaKey) return;
+      if (event.key === 'Enter' && !(event.target as Element).closest('a, button')) {
+        event.preventDefault();
+        if (!event.repeat && event.timeStamp >= ready) dispatch({ type: 'go' });
+        return;
+      }
       const dir = (sense ? KEY_SENSE : face ? KEY_TURN : KEY_DIR)[event.key];
       if (!dir && event.key !== 'Backspace') return;
       event.preventDefault();

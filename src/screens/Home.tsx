@@ -13,6 +13,7 @@ import { CalendarStarIcon } from '@phosphor-icons/react/dist/icons/CalendarStar'
 import { GiftIcon } from '@phosphor-icons/react/dist/icons/Gift';
 import { UsersIcon } from '@phosphor-icons/react/dist/icons/Users';
 import { ImageIcon } from '@phosphor-icons/react/dist/icons/Image';
+import { useArrive } from '../arrive';
 import { Character, KidFace, Worm } from '../components/Character';
 import { FindWorm } from '../components/FindWorm';
 import { HoldLink } from '../components/HoldLink';
@@ -97,6 +98,7 @@ function JourneyMap({ input }: { input: InputKind }) {
   useLayoutEffect(() => { map.current?.querySelector('.here')?.scrollIntoView({ block: 'center' }); }, [wide]);
 
   const playsOpen = isMakeOpen(progress);
+  const heading = useArrive('꼬마 코딩');
 
   return (
     <main className={`map ${playsOpen ? 'with-plays' : ''}`} ref={map} style={{ '--rows': height } as CSSProperties}>
@@ -109,7 +111,7 @@ function JourneyMap({ input }: { input: InputKind }) {
       </svg>
 
       <header className="map-header world-space">
-        <h1 className="logo mr-auto">꼬마 코딩</h1>
+        <h1 ref={heading} tabIndex={-1} className="logo mr-auto">꼬마 코딩</h1>
         <StarCount value={all.filter(item => progress.done.includes(item.id)).length} max={all.length} />
         <StampBook />
         <CharacterButton />
@@ -155,6 +157,7 @@ function JourneyMap({ input }: { input: InputKind }) {
 
 function ChooseInput() {
   const pick = (input: InputKind) => progressStore.set({ input });
+  const heading = useArrive('무엇으로 할까?');
   return (
     <main className="choose">
       <div className="choose-sky world-sky" aria-hidden="true">
@@ -163,7 +166,7 @@ function ChooseInput() {
         <Hills world="garden" />
       </div>
       <div className="choose-ground world-garden">
-        <h1 className="title">무엇으로 할까?</h1>
+        <h1 ref={heading} tabIndex={-1} className="title">무엇으로 할까?</h1>
         <div className="flex w-full max-w-xl gap-4">
           <button type="button" className="choice card-right" onClick={() => pick('touch')}><HandPointingIcon weight="fill" aria-hidden="true" />손가락</button>
           <button type="button" className="choice card-left" onClick={() => pick('mouse')}><MouseIcon weight="fill" aria-hidden="true" />마우스</button>

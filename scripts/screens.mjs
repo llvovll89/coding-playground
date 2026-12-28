@@ -285,16 +285,20 @@ async function check({ name, width, height, touch }, part) {
   await card('오른쪽'); await page.locator('.go-button .finger').waitFor(); await clearFinger('출발 짚기'); await fits('출발 짚기', true); await shot('3-seq1-go'); await button('출발').dblclick(); await says('별을 먹었어');
   assert.equal(await page.locator('.trace').count(), 1, '카드 한 장에 몸통 하나');
   await fits('성공', true); await shot('4-won');
-  await press(page.getByRole('link', { name: '다음' }));
+  // 키보드로 '다음'을 빠르게 두 번 눌러도 새 문제가 저절로 출발하지 않는다
+  if (touch) await press(page.getByRole('link', { name: '다음' })); else { await page.keyboard.press('Enter'); await page.getByRole('heading', { name: '순서 2' }).waitFor(); await page.keyboard.press('Enter'); }
 
   // 순서 2: 세 번 틀리고 힌트대로 고치기
   await page.getByRole('heading', { name: '순서 2' }).waitFor();
+  // 화면 읽기 프로그램이 새 화면을 알 수 있게 초점과 탭 제목이 따라온다
+  assert.deepEqual(await page.evaluate(() => [document.activeElement?.textContent, document.title]), ['순서 2', '순서 2 - 꼬마 코딩']);
+  assert.match(await page.locator('.say p').textContent(), /두 칸/, '열자마자 출발하면 안 된다');
   await card('오른쪽'); await card('위');
   await press(button('출발')); await says('하나씩 살펴보자');
   await press(button('출발')); await says('반짝이는 카드를 바꿔');
   await press(button('출발')); await says('반짝이는 화살표'); await fits('힌트', true); await shot('5-hint');
-  if (touch) await card('오른쪽'); else await page.keyboard.press('ArrowRight');
-  await press(button('출발')); await says('별을 먹었어');
+  if (touch) { await card('오른쪽'); await press(button('출발')); } else { await page.keyboard.press('ArrowRight'); await page.waitForTimeout(650); await page.keyboard.press('Enter'); }
+  await says('별을 먹었어');
 
   // 새로고침해도 남고, 잠긴 문제는 주소로도 안 열린다
   await page.goto(`${base}#/`); await page.reload();

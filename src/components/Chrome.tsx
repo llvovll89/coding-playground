@@ -3,6 +3,7 @@ import { BookOpenIcon } from '@phosphor-icons/react/dist/icons/BookOpen';
 import { HouseIcon } from '@phosphor-icons/react/dist/icons/House';
 import { SpeakerHighIcon } from '@phosphor-icons/react/dist/icons/SpeakerHigh';
 import { ArrowFatRightIcon } from '@phosphor-icons/react/dist/icons/ArrowFatRight';
+import { useArrive } from '../arrive';
 import { speak, useAutoSpeak, useCanSpeak } from '../audio/speech';
 import { isMakeOpen, newAward, stepAfter, useProgress } from '../core/progress';
 import { isMine } from '../core/custom';
@@ -10,10 +11,11 @@ import { Words } from './Words';
 import { awardHref, HOME, fromToday, hrefFor, MAKE, replaceRoute, TODAY, useRoute } from '../route';
 
 export function TopBar({ title, onHelp, children }: { title: string; /** 있으면 제목 옆에 그림 설명 단추를 둔다. */ onHelp?: () => void; children?: ReactNode }) {
+  const heading = useArrive(title);
   return (
     <header className="top-bar">
       <a href={HOME} className="round-button" aria-label="처음 화면으로"><HouseIcon weight="fill" /></a>
-      <h1 className="title truncate">{title}</h1>
+      <h1 ref={heading} tabIndex={-1} className="title truncate">{title}</h1>
       {onHelp && <button type="button" className="round-button help-button" aria-label="그림 설명 보기" onClick={onHelp}><BookOpenIcon weight="fill" /></button>}
       {children}
     </header>
