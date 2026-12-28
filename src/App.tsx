@@ -1,4 +1,4 @@
-import { useLayoutEffect } from 'react';
+import { useInsertionEffect } from 'react';
 import { needsLesson } from './core/lessons';
 import { getLevel, levelsOf, STAGES } from './core/levels';
 import { PRACTICES } from './core/practice';
@@ -21,7 +21,8 @@ export default function App() {
   const { page, id } = useRoute();
   const progress = useProgress();
   const { color } = progress;
-  useLayoutEffect(() => { document.documentElement.dataset.worm = color; }, [color]);
+  // 홈이 지렁이 자리로 스크롤하며 스타일을 계산하기 전에 붙인다. 뒤에 붙이면 화면 전체를 두 번 계산해 옛 기기에서 늦게 뜬다.
+  useInsertionEffect(() => { document.documentElement.dataset.worm = color; }, [color]);
 
   const resting = useResting();
 
