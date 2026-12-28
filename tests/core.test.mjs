@@ -245,6 +245,12 @@ test('길 찾기: 막혔을 때만 돌고, 아니면 지나간다', () => {
   assert.deepEqual(uses.slice(0, 4).map(u => [u.dir, !!u.turned, !!u.passed]), [['right', true, false], ['right', false, false], ['right', true, true], ['right', false, false]]);
   assert.ok(result.path.length <= uses.length + 1);
   assert.match(finish(play(m.initPuzzle(m.getLevel('sense-1')), ...cards('ifR'))).say, /제자리/);
+  // 별을 지나치고도 못 먹었으면 남은 사과를, 별까지 가 보지도 못했으면 길을 말해 준다
+  const hungry = m.getLevel(m.mapId(['..#.', '.*..', '.S.#', '.#a.'], 'down'));
+  const missed = finish(play(m.initPuzzle(hungry), ...cards('ifR', 'go')));
+  assert.equal(missed.run.result.end.kind, 'round');
+  assert.match(missed.say, /^사과가 아직 남아 있어/);
+  assert.match(finish(play(m.initPuzzle(m.getLevel('until-5')), ...cards('turnL', 'turnL', 'go'))).say, /빙빙/);
   // 한 칸씩 볼 때는 카드가 왜 지나갔는지, 왜 돌았는지 말해 준다
   let slow = play(m.initPuzzle(m.getLevel('sense-1')), ...cards('go', 'ifR'), { type: 'go' }, { type: 'tick' });
   const heard = [];

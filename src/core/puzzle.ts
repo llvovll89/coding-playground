@@ -1,4 +1,4 @@
-import { applesLeft, lastFrame, runProgram, same, startOf, type Cards, type Card, type Program, type RunResult } from './engine';
+import { applesLeft, lastFrame, runProgram, same, starOf, startOf, type Cards, type Card, type Program, type RunResult } from './engine';
 import { findHint, shortest, type Hint } from './hint';
 import type { Level } from './levels';
 import { findMineHint, mineAnswers, runMine } from './mine';
@@ -77,7 +77,11 @@ function settle(state: PuzzleState, result: RunResult): PuzzleState {
   if (state.demo) return yourTurn(state);
   if (result.end.kind === 'win') return { ...state, phase: 'won', hint: null, say: state.level.cheer ?? '냠냠! 별을 먹었어!' };
   const [start, ...rest] = result.path;
-  const what = result.end.kind === 'round' && rest.every(at => same(at, start)) ? 'still' : result.end.kind === 'short' && applesLeft(state.level.rows, result.path).length ? 'apple' : result.end.kind;
+  const { rows } = state.level;
+  const hungry = applesLeft(rows, result.path).length > 0;
+  // 맴돌더라도 별을 지나쳤으면, 길이 아니라 남은 사과가 까닭이다.
+  const what = result.end.kind === 'round' && rest.every(at => same(at, start)) ? 'still'
+    : hungry && (result.end.kind === 'short' || (result.end.kind === 'round' && result.path.some(at => same(at, starOf(rows))))) ? 'apple' : result.end.kind;
   const arrows = state.program as Program; // me는 내 카드 문제에만 있다
   const fails = state.fails + 1;
   const hint = fails < 2 ? null : state.level.mine ? findMineHint(state.level, state.program) : state.level.repeat ? findRepeatHint(state.level, state) : state.level.face ? findTurnHint(state.level, state.program) : state.level.rules ? findRuleHint(state.level, arrows) : findHint(state.level.rows, state.level.slots, arrows);
