@@ -40,10 +40,12 @@ const cellAt = ({ r, c }: Pos) => ({ '--r': r, '--c': c }) as CSSProperties;
 export function Board({ world, rows, at, trail = [], look, angle, bump, stuck, won, star, onPick }: Props) {
   const start = startOf(rows);
   const passed = (cell: Pos) => trail.some(step => same(step.at, cell));
+  /** 세모는 보이기만 하므로, 보는 쪽을 알아야 풀 수 있는 문제에서는 말로도 알려 준다. */
+  const faces = angle === undefined ? '' : `, 지렁이는 ${DIR_NAME[facing(angle)]}쪽을 봐요`.replace('쪽쪽', '쪽');
   const apples = applesLeft(rows, [...trail.map(step => step.at), at]);
   return (
     <BoardFit>
-      <div className="board" role={onPick ? 'group' : 'img'} aria-label={onPick ? '지렁이가 도착할 칸 고르기' : angle === undefined ? '지렁이가 별까지 가는 길' : `지렁이가 별까지 가는 길, 지렁이는 ${DIR_NAME[facing(angle)]}쪽을 봐요`.replace('쪽쪽', '쪽')} style={{ '--cols': rows[0].length, '--rows': rows.length } as CSSProperties}>
+      <div className="board" role={onPick ? 'group' : 'img'} aria-label={`${onPick ? '지렁이가 도착할 칸 고르기' : '지렁이가 별까지 가는 길'}${faces}`} style={{ '--cols': rows[0].length, '--rows': rows.length } as CSSProperties}>
         {rows.flatMap((row, r) => [...row].map((cell, c) => {
           const here = { r, c };
           const goal = star === undefined ? cell === '*' : star !== null && same(star, here);

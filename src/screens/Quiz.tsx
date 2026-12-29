@@ -11,14 +11,15 @@ import { useCodeRun } from '../codeRun';
 import { Board } from '../components/Board';
 import { SayBar, TopBar } from '../components/Chrome';
 import { CodeLines } from '../components/CodeLines';
+import { CardFace } from '../components/CommandCard';
 import { NewHat } from '../components/NewHat';
 import { Scene } from '../components/Scene';
 import { SpeedButton } from '../components/SpeedButton';
 import { FlowerShape } from '../components/Scenery';
 import { TodayDots } from '../components/Stamp';
 import { StarShape } from '../components/Stars';
-import type { CodeValue, StoryPage } from '../core/code';
-import type { Dir } from '../core/engine';
+import { isAct, type CodeValue, type StoryPage } from '../core/code';
+import type { Card } from '../core/engine';
 import { stageOf } from '../core/levels';
 import { isQuizOpen, nextQuiz, progressStore, starsIn, useProgress } from '../core/progress';
 import { blankLine, choiceText, initQuiz, QUIZ_OPENS_AFTER, QUIZ_STAGES, quizHint, quizReducer, quizStory, QUIZZES, quizzesOf, type Quiz } from '../core/quiz';
@@ -65,8 +66,8 @@ function Choice({ value, picked, hinted, onPick }: { value: CodeValue; picked: b
   const text = choiceText(value);
   const flower = typeof value === 'string' && isFlower(value) ? value : null;
   return (
-    <button type="button" className={`code-choice ${typeof value === 'number' ? 'card-times' : flower ? 'flower-choice' : `card-${value}`} ${hinted ? 'glow' : ''}`} aria-pressed={picked} aria-label={`${text} 고르기`} onClick={onPick}>
-      {flower ? <FlowerShape kind={flower} /> : text}
+    <button type="button" className={`code-choice ${typeof value === 'number' ? 'card-times' : flower ? 'flower-choice' : `card-${value} ${isAct(value) ? 'act-choice' : ''}`} ${hinted ? 'glow' : ''}`} aria-pressed={picked} aria-label={`${text} 고르기`} onClick={onPick}>
+      {flower ? <FlowerShape kind={flower} /> : isAct(value) ? <CardFace card={value} /> : text}
     </button>
   );
 }
@@ -79,7 +80,7 @@ export function QuizPlay({ quiz }: { quiz: Quiz }) {
   const progress = useProgress();
   const { went, tooSoon } = useAfterGo();
   const running = phase === 'running', won = phase === 'won', missed = phase === 'missed';
-  const { now, bumped, board } = useCodeRun(quiz.rows, code, frame, running, () => dispatch({ type: 'tick' }));
+  const { now, bumped, board } = useCodeRun(quiz.rows, code, quiz.face, frame, running, () => dispatch({ type: 'tick' }));
   const afterRun = useAfterSteps(running, true);
   const world = WORLD_OF[quiz.stage];
   const hint = quizHint(state);
@@ -91,10 +92,10 @@ export function QuizPlay({ quiz }: { quiz: Quiz }) {
     progressStore.countToday(quiz.id);
   }, [won, quiz.id]);
 
-  if (story.length) return <CodeStories key="story" pages={story} rows={quiz.kind === 'guess' ? quiz.rows.map(row => row.replace('*', '.')) : quiz.rows} world={world} onDone={() => setStory([])} />;
+  if (story.length) return <CodeStories key="story" pages={story} rows={quiz.kind === 'guess' ? quiz.rows.map(row => row.replace('*', '.')) : quiz.rows} face={quiz.face} world={world} onDone={() => setStory([])} />;
 
   function pick(value: CodeValue) {
-    if (typeof value === 'string' && !isFlower(value)) playNote(value as Dir); else playSound('tap');
+    if (typeof value === 'string' && !isFlower(value)) playNote(value as Card); else playSound('tap');
     dispatch({ type: 'pick', value });
   }
   const next = won ? nextQuiz(quiz.id, progress) : null;

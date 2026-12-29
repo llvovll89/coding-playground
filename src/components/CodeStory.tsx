@@ -3,13 +3,13 @@ import type { CardPage, StoryPage } from '../core/code';
 import { CardFace } from './CommandCard';
 
 /** 카드 한 장이 코드 한 줄이 되는 모습. 이름과 괄호가 저마다 무슨 뜻인지 바로 아래에 적는다. */
-function CardToCode({ dir, parts }: CardPage) {
+function CardToCode({ card, parts }: CardPage) {
   return (
     <div className="story card-story">
-      <span className={`card card-${dir}`}><CardFace card={dir} wide /></span>
+      <span className={`card card-${card}`}><CardFace card={card} wide /></span>
       <ArrowFatRightIcon className="story-arrow" weight="fill" aria-hidden="true" />
       <dl>
-        {parts.map(({ code, what, plain }) => <div key={code} className={plain ? undefined : `card-${dir}`}><dt>{code}</dt><dd>{what}</dd></div>)}
+        {parts.map(({ code, what, plain }) => <div key={code} className={plain ? undefined : `card-${card}`}><dt>{code}</dt><dd>{what}</dd></div>)}
       </dl>
     </div>
   );

@@ -1,17 +1,17 @@
 import { DIR_NAME, same, startOf, type Card, type Dir, type MapRows, type Pos } from './engine';
-import { changeLine, FLOWER_CODE, runCode, setValue, storyOf, toCode, TOWARD, valueOf, type Code, type CodeValue, type StoryPage } from './code';
+import { ACT_CODE, changeLine, FLOWER_CODE, isAct, runCode, setValue, storyOf, toCode, TOWARD, valueOf, type Code, type CodeValue, type StoryPage } from './code';
 import { getLevel, type Level } from './levels';
 import { answerOf } from './puzzle';
 import type { Flower } from './rules';
 
 /** 진짜 코드가 있는 단계. 카드로 배운 것만 코드로 묻는다. */
-export type QuizStage = 'seq' | 'loop' | 'rule' | 'card';
-export const QUIZ_STAGES: readonly QuizStage[] = ['seq', 'loop', 'rule', 'card'];
+export type QuizStage = 'seq' | 'loop' | 'rule' | 'card' | 'turn' | 'spin' | 'until' | 'sense';
+export const QUIZ_STAGES: readonly QuizStage[] = ['seq', 'loop', 'rule', 'card', 'turn', 'spin', 'until', 'sense'];
 /** 단계의 별을 이만큼 모으면 그 단계의 코드 문제가 열린다. */
 export const QUIZ_OPENS_AFTER = 3;
 
-/** 카드 없이 코드를 읽고 푸는 문제. code는 언제나 별까지 가는 옳은 코드다. */
-export type Quiz = { id: string; stage: QuizStage; rows: MapRows; code: Code; say: string } & (
+/** 카드 없이 코드를 읽고 푸는 문제. code는 언제나 별까지 가는 옳은 코드다. face는 돌기 단계들에서 지렁이가 처음에 보는 쪽이다. */
+export type Quiz = { id: string; stage: QuizStage; rows: MapRows; code: Code; face?: Dir; say: string } & (
   /** 빈칸 채우기. line번째 줄의 글자가 비어 있고 choices에서 고른다. */
   | { kind: 'fill'; line: number; choices: readonly CodeValue[] }
   /** 틀린 줄 고치기. line번째 줄이 wrong으로 잘못 적혀 있다. */
@@ -24,6 +24,9 @@ const code = (program: readonly Card[], level: Pick<Level, 'mine' | 'rules'> = {
 const rules = (...rules: Flower[]) => ({ rules });
 const mine = (...cards: Dir[]) => ({ mine: { kind: 'use' as const, cards } });
 const ME: Card = 'me';
+/** 돌기 단계의 코드. 보는 쪽은 문제에 따로 적으므로 여기서는 돌기 단계라는 것만 알린다. */
+const acts = (program: readonly Card[], { loops = 1, until }: { loops?: number; until?: boolean } = {}) => toCode({ face: 'up', until }, { program, times: program.map(() => 1), loops });
+const GO: Card = 'go', TL: Card = 'turnL', TR: Card = 'turnR', IL: Card = 'ifL', IR: Card = 'ifR';
 
 /** 단계마다 네 개. 새 문제는 그 단계의 맨 뒤에 더한다. */
 export const QUIZZES: readonly Quiz[] = [
@@ -46,12 +49,34 @@ export const QUIZZES: readonly Quiz[] = [
   { id: 'card-2', stage: 'card', kind: 'fill', rows: ['##*', '#..', '..#', 'S##'], code: code([ME, ME, U], mine(U, R)), line: 2, choices: [L, U, R], say: '내 카드 속에 무엇을 넣으면 될까?' },
   { id: 'card-3', stage: 'card', kind: 'fix', rows: ['S..##', '##...', '####*'], code: code([ME, ME], mine(R, R, D)), line: 3, wrong: U, say: '내 카드 속의 한 줄이 틀렸어! 고쳐 봐.' },
   { id: 'card-4', stage: 'card', kind: 'fill', rows: ['##.*', '##.#', '...#', '.###', 'S###'], code: code([ME, R, ME], mine(U, U, R)), line: 5, choices: [U, D, R], say: '내 카드를 하고 나서, 무엇을 하면 또 내 카드를 할 수 있을까?' },
+
+  { id: 'turn-1', stage: 'turn', kind: 'guess', face: U, rows: ['....', '..*.', '....', 'S...'], code: acts([GO, GO, TR, GO, GO]), say: '지렁이가 보는 쪽부터 봐! 어디까지 갈까?' },
+  { id: 'turn-2', stage: 'turn', kind: 'fill', face: R, rows: ['S.#', '#.#', '#*#'], code: acts([GO, TR, GO, GO]), line: 1, choices: ['turnL', 'go', 'turnR'], say: '빈칸에서 무엇을 해야 별 쪽을 볼까?' },
+  { id: 'turn-3', stage: 'turn', kind: 'fix', face: U, rows: ['#.*', '#.#', 'S.#'], code: acts([TR, GO, TL, GO, GO, TR, GO]), line: 2, wrong: 'turnR', say: '한 줄이 틀렸어! 지렁이가 되어서 돌아 봐.' },
+  { id: 'turn-4', stage: 'turn', kind: 'guess', face: R, rows: ['....', '..*.', '....', 'S...'], code: acts([GO, TL, GO, GO, TR, GO]), say: '두 번 돌아. 돌 때마다 어느 쪽을 보는지 생각해 봐!' },
+
+  { id: 'spin-1', stage: 'spin', kind: 'guess', face: D, rows: ['....', '..*.', '....', 'S...'], code: acts([TL, GO, GO], { loops: 2 }), say: '돌고 두 칸! 두 번 되풀이하면 어디까지 갈까?' },
+  { id: 'spin-2', stage: 'spin', kind: 'fill', face: U, rows: ['#S..', '###.', '*...'], code: [...acts([TR, GO, GO], { loops: 3 }), ...acts([GO])], line: 0, choices: [2, 3, 4], say: '몇 번 되풀이하고 나서 한 칸 더 가면 될까?' },
+  { id: 'spin-3', stage: 'spin', kind: 'fill', face: R, rows: ['##.*', '#..#', '..##', 'S###'], code: acts([TL, GO, TR, GO], { loops: 3 }), line: 3, choices: ['turnL', 'turnR', 'go'], say: '올라가는 계단이야. 이쪽으로 돌고, 그다음에는?' },
+  { id: 'spin-4', stage: 'spin', kind: 'fix', face: U, rows: ['...S', '.###', '.###', '...*'], code: acts([TL, GO, GO, GO], { loops: 3 }), line: 1, wrong: 'turnR', say: '한 줄이 틀렸어! 지렁이가 위를 보고 있어.' },
+
+  { id: 'until-1', stage: 'until', kind: 'fill', face: R, rows: ['######', 'S....*', '######'], code: acts([GO], { until: true }), line: 1, choices: ['turnL', 'go', 'turnR'], say: '별까지 되풀이해. 무엇을 되풀이하면 될까?' },
+  { id: 'until-2', stage: 'until', kind: 'fill', face: R, rows: ['S###', '..##', '#..#', '##.*'], code: acts([TR, GO, TL, GO], { until: true }), line: 3, choices: ['turnR', 'go', 'turnL'], say: '내려가는 계단이야. 빈칸에 무엇을 넣을까?' },
+  { id: 'until-3', stage: 'until', kind: 'fix', face: D, rows: ['*..', '##.', 'S..'], code: acts([TL, GO, GO], { until: true }), line: 3, wrong: 'turnL', say: '한 줄이 틀려서 빙빙 돌아! 찾아서 고쳐 봐.' },
+  { id: 'until-4', stage: 'until', kind: 'fill', face: R, rows: ['##..*', '...##', 'S####'], code: acts([TL, GO, TR, GO, GO], { until: true }), line: 1, choices: ['go', 'turnR', 'turnL'], say: '넓은 계단이야. 맨 처음에 무엇을 해야 할까?' },
+
+  { id: 'sense-1', stage: 'sense', kind: 'fill', face: R, rows: ['S...', '###.', '###*'], code: acts([IR, GO], { until: true }), line: 2, choices: ['turnL', 'go', 'turnR'], say: '앞이 막히면 무엇을 해야 할까?' },
+  { id: 'sense-2', stage: 'sense', kind: 'fix', face: U, rows: ['....', '*##.', '###.', '###S'], code: acts([IL, GO], { until: true }), line: 2, wrong: 'turnR', say: '한 줄이 틀렸어! 모퉁이에서 어느 쪽으로 돌까?' },
+  { id: 'sense-3', stage: 'sense', kind: 'fill', face: D, rows: ['S###*', '.###.', '.###.', '.....'], code: acts([IL, GO], { until: true }), line: 3, choices: ['turnR', 'turnL', 'go'], say: '안 막혔을 때는 무엇을 해야 별까지 갈까?' },
+  { id: 'sense-4', stage: 'sense', kind: 'fix', face: R, rows: ['#####', '*.S..', '#####'], code: acts([IR, IR, GO], { until: true }), line: 4, wrong: 'go', say: '막다른 길이야! 뒤로 돌게 한 줄을 고쳐 봐.' },
 ];
 export const quizzesOf = (stage: QuizStage) => QUIZZES.filter(quiz => quiz.stage === stage);
 
-/** 처음 보는 문법의 설명. 문제의 코드로 설명하면 답이 보이므로, 그 단계의 첫 문제로 보여 준다. */
+/** 첫 문제에는 도는 카드가 없는 단계. 돌기까지 설명하려면 둘째 문제로 보여 준다. */
+const STORY_LEVEL: Partial<Record<QuizStage, string>> = { turn: 'turn-2', spin: 'spin-2', until: 'until-2' };
+/** 처음 보는 문법의 설명. 문제의 코드로 설명하면 답이 보이므로, 그 단계의 첫 카드 문제로 보여 준다. */
 export function quizStory({ stage }: Quiz): StoryPage[] {
-  const level = getLevel(`${stage}-1`)!;
+  const level = getLevel(STORY_LEVEL[stage] ?? `${stage}-1`)!;
   return storyOf(toCode(level, answerOf(level)!));
 }
 
@@ -71,6 +96,8 @@ export type QuizAction = { type: 'pick'; value: CodeValue } | { type: 'change'; 
 
 export const initQuiz = (quiz: Quiz): QuizState => ({ quiz, code: quiz.kind === 'fix' ? setValue(quiz.code, quiz.line, quiz.wrong) : quiz.code, picked: null, star: null, phase: 'edit', frame: 0, misses: 0, say: quiz.say });
 
+const runQuiz = ({ quiz, code }: Pick<QuizState, 'quiz' | 'code'>) => runCode(quiz.rows, code, quiz.face);
+
 /** 아직 비어 있는 줄. */
 export const blankLine = ({ quiz, picked }: QuizState) => (quiz.kind === 'fill' && picked === null ? quiz.line : null);
 export const answerValue = (quiz: Quiz): CodeValue | null => (quiz.kind === 'guess' ? null : valueOf(quiz.code[quiz.line]));
@@ -86,20 +113,20 @@ export function quizHint({ quiz, code, phase, misses }: QuizState): { line: numb
 
 const READY = '좋아! 이제 실행을 눌러 봐.';
 function missWords(state: QuizState): string {
-  const { quiz, code, misses } = state;
-  const { path, end } = runCode(quiz.rows, code);
+  const { quiz, misses } = state;
+  const { path, end, miss } = runQuiz(state);
   if (quiz.kind === 'guess') return `${path.slice(0, -1).some(at => same(at, state.star!)) ? '앗, 별을 지나쳤어.' : '아하, 여기까지 왔네.'} 별을 옮겨 볼까?`;
-  const why = end === 'bump' ? '쿵! 막혔어.' : end === 'round' ? '같은 길만 빙빙 돌아.' : '별까지 못 갔어.';
+  const why = miss === 'still' ? '제자리에만 있어.' : end === 'bump' ? '쿵! 막혔어.' : end === 'round' ? '같은 길만 빙빙 돌아.' : '별까지 못 갔어.';
   const answer = answerValue(quiz)!;
   if (quiz.kind === 'fix') {
     if (misses < 2) return `${why} 어느 줄이 틀렸을까?`;
     // 다른 줄까지 바꿔서 틀린 것이면 처음 코드로 돌아가는 편이 쉽다.
     if (quizHint(state).line === null) return `${why} 처음 코드로 돌아가 볼까?`;
-    return misses < 3 ? `${why} 반짝이는 줄을 눌러 봐!` : `반짝이는 줄을 ${typeof answer === 'number' ? `${answer}번으로` : TOWARD[answer as Dir]} 바꿔 봐!`;
+    return misses < 3 ? `${why} 반짝이는 줄을 눌러 봐!` : `반짝이는 줄을 ${typeof answer === 'number' ? `${answer}번으로` : isAct(answer) ? `‘${ACT_CODE[answer]}’로` : TOWARD[answer as Dir]} 바꿔 봐!`;
   }
   if (misses < 2) return `${why} 다른 것을 골라 볼까?`;
   if (misses > 2) return '반짝이는 것을 골라 봐!';
-  return `${why} ${typeof answer === 'number' ? '몇 칸인지 손가락으로 세어 봐.' : answer in FLOWER_CODE ? '길이 꺾이는 곳에 무슨 꽃이 있지?' : '지렁이가 멈춘 곳에서 길이 어느 쪽이지?'}`;
+  return `${why} ${typeof answer === 'number' ? '몇 칸인지 손가락으로 세어 봐.' : answer === 'go' ? '별 쪽으로 가려면 무엇을 해야 할까?' : isAct(answer) ? '지렁이가 되어서 어느 쪽을 볼지 생각해 봐.' : answer in FLOWER_CODE ? '길이 꺾이는 곳에 무슨 꽃이 있지?' : '지렁이가 멈춘 곳에서 길이 어느 쪽이지?'}`;
 }
 
 export function quizReducer(state: QuizState, action: QuizAction): QuizState {
@@ -109,7 +136,7 @@ export function quizReducer(state: QuizState, action: QuizAction): QuizState {
     // 실행을 두 번 누르면 둘째 누름이 같은 자리의 멈춤에 닿는다. 첫걸음 전에는 받지 않는다.
     if (action.type === 'stop') return frame ? { ...state, phase: 'edit', frame: 0, say: quiz.say } : state;
     if (action.type !== 'tick') return state;
-    const { steps, path, end } = runCode(quiz.rows, code);
+    const { steps, path, end } = runQuiz(state);
     if (frame < steps.length) return { ...state, frame: frame + 1 };
     if (quiz.kind === 'guess' ? same(star!, path[path.length - 1]) : end === 'win') return { ...state, phase: 'won', say: quiz.kind === 'guess' ? '딱 맞혔어! 코드를 잘 읽었구나!' : quiz.kind === 'fix' ? '고쳤다! 코드대로 별까지 갔어!' : '맞았어! 코드대로 별까지 갔어!' };
     const missed: QuizState = { ...state, phase: 'missed', misses: state.misses + 1 };
@@ -132,4 +159,4 @@ export function quizReducer(state: QuizState, action: QuizAction): QuizState {
 }
 
 /** 고르는 단추에 쓰는 글자. 코드에 들어가는 글자와 같다. */
-export const choiceText = (value: CodeValue) => (typeof value === 'number' ? `${value}` : value in FLOWER_CODE ? FLOWER_CODE[value as Flower] : DIR_NAME[value as Dir]);
+export const choiceText = (value: CodeValue) => (typeof value === 'number' ? `${value}` : isAct(value) ? ACT_CODE[value] : value in FLOWER_CODE ? FLOWER_CODE[value as Flower] : DIR_NAME[value as Dir]);

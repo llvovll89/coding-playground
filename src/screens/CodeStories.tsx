@@ -6,8 +6,9 @@ import { SayBar, TopBar } from '../components/Chrome';
 import { CodeStory } from '../components/CodeStory';
 import { Scene } from '../components/Scene';
 import { STORY_IDS, type StoryPage } from '../core/code';
-import { startOf, type MapRows } from '../core/engine';
+import { startOf, type Dir, type MapRows } from '../core/engine';
 import { progressStore } from '../core/progress';
+import { startAngle } from '../core/turns';
 import type { World } from '../core/world';
 import { ignorePresses } from '../ignorePresses';
 
@@ -15,7 +16,7 @@ import { ignorePresses } from '../ignorePresses';
 export const unseenStory = (pages: readonly StoryPage[]) => pages.filter(({ id }) => !progressStore.get().codeStory.includes(id));
 
 /** 코드가 무엇인지 한 장씩 풀어 준다. 부르는 쪽의 화면과 key가 달라야, 여기 단추에 있던 초점이 그 화면의 단추로 옮겨 가지 않는다. */
-export function CodeStories({ pages, rows, world, onDone }: { pages: readonly StoryPage[]; rows: MapRows; world: World; onDone: () => void }) {
+export function CodeStories({ pages, rows, face, world, onDone }: { pages: readonly StoryPage[]; rows: MapRows; /** 돌기 단계에서 지렁이가 처음에 보는 쪽. */ face?: Dir; world: World; onDone: () => void }) {
   const [story, setStory] = useState(pages);
   /** 설명을 left만 남긴다. 건너뛴 것도 본 것으로 쳐서 다시 막지 않는다. */
   function turn(left: readonly StoryPage[]) {
@@ -29,7 +30,7 @@ export function CodeStories({ pages, rows, world, onDone }: { pages: readonly St
   return (
     <Scene world={world}>
       <TopBar title="이게 뭐야?" />
-      <Board world={world} rows={rows} at={startOf(rows)} won={false} star={undefined} />
+      <Board world={world} rows={rows} at={startOf(rows)} look={face} angle={face && startAngle(face)} won={false} star={undefined} />
       <section className="desk code-desk">
         <SayBar text={page.say} />
         <CodeStory key={page.id} page={page} />

@@ -19,10 +19,10 @@ interface Props {
   hinted?: number | null;
 }
 
-const colorOf = (line: CodeLine) => (line.kind === 'loop' ? 'card-times' : line.kind === 'go' || line.kind === 'look' ? `card-${line.dir}` : '');
+const colorOf = (line: CodeLine) => (line.kind === 'loop' ? 'card-times' : line.kind === 'act' ? `card-${line.card}` : line.kind === 'go' || line.kind === 'look' ? `card-${line.dir}` : '');
 
 /** 빈칸이 있는 줄의 뜻 자리에 적는 말. */
-const ASK: Partial<Record<CodeLine['kind'], string>> = { loop: '몇 번일까?', go: '어디로 갈까?', look: '어느 쪽일까?', if: '어느 꽃일까?' };
+const ASK: Partial<Record<CodeLine['kind'], string>> = { act: '무엇을 할까?', loop: '몇 번일까?', go: '어디로 갈까?', look: '어느 쪽일까?', if: '어느 꽃일까?' };
 
 /** 코드 한 줄마다 어느 카드인지와 우리말 뜻을 붙여 보여 준다. 실행하면 지금 하는 줄이 빛난다. */
 export function CodeLines({ code, now, running, crashed, onChange, blank = null, filled = null, hinted = null }: Props) {
@@ -45,7 +45,7 @@ export function CodeLines({ code, now, running, crashed, onChange, blank = null,
               {before}
               {empty ? <b className="code-blank" role="img" aria-label="빈칸">?</b>
                 : filled === i ? <b className={`code-filled ${colorOf(line)}`}>{value}</b>
-                  : value && onChange && isChangeable(line) ? <button type="button" className={`code-part ${colorOf(line)} ${hinted === i ? 'hinted' : ''}`} aria-label={line.kind === 'loop' ? `${value}번, 눌러서 횟수 바꾸기` : `${value}, 눌러서 방향 바꾸기`} disabled={running} onClick={() => onChange(i)}><b>{value}</b></button>
+                  : value && onChange && isChangeable(line) ? <button type="button" className={`code-part ${colorOf(line)} ${hinted === i ? 'hinted' : ''}`} aria-label={line.kind === 'loop' ? `${value}번, 눌러서 횟수 바꾸기` : `${value}, 눌러서 ${line.kind === 'act' ? '명령' : '방향'} 바꾸기`} disabled={running} onClick={() => onChange(i)}><b>{value}</b></button>
                     : value && isChangeable(line) ? <b className={`code-word ${colorOf(line)}`}>{value}</b> : value}
               {after}
             </code>

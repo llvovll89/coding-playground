@@ -26,7 +26,7 @@ const VIEWS = SAFARI ? [
   { name: 'tablet', width: 768, height: 1024, touch: true },
   { name: 'laptop', width: 1280, height: 800, touch: false },
   // 낮은 창에서 넘칠 수 있는 것은 줄이 많은 코드뿐이라 그 갈래만 본다.
-  { name: 'laptop-short', width: 1024, height: 640, touch: false, parts: ['realcode', 'newcode', 'find', 'quiz', 'morequiz'] },
+  { name: 'laptop-short', width: 1024, height: 640, touch: false, parts: ['realcode', 'newcode', 'turncode', 'find', 'quiz', 'morequiz', 'turnquiz', 'untilquiz'] },
 ];
 /** 지도에 놓인 문제들. 배우는 차례대로. */
 const LEVEL_IDS = Object.entries({ seq: 10, guess: 8, apple: 8, fix: 6, loop: 8, draw: 8, rule: 8, card: 8, turn: 8, spin: 8, until: 8, sense: 8 }).flatMap(([stage, count]) => Array.from({ length: count }, (_, i) => `${stage}-${i + 1}`));
@@ -37,7 +37,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 // 화면이나 갈래 이름을 주면 그것만 본다: npm run check:screens -- phone laptop offline
 const wanted = process.argv.slice(2);
 const views = VIEWS.filter((view, _, all) => !all.some(({ name }) => wanted.includes(name)) || wanted.includes(view.name));
-const PARTS = { lessons: '그림 설명', realcode: '진짜 코드', newcode: '만약에·내 카드 코드', find: '코딩 찾기', quiz: '코드 풀기', morequiz: '나머지 코드 풀기', paint: '색칠 놀이', speed: '빠르기', rules: '만약에·깜짝·모자', advanced: '반복·만들기', cards: '내 카드·놀이·어른 화면', reading: '맞혀 보기·사과·도장', basic: '기본', together: '그리기·둘이서·상장', daily: '한 칸씩·오늘의 놀이·옮기기', graduate: '졸업', rest: '쉬는 시간·소식', kids: '함께 쓰는 아이', offline: '오프라인', oldDevice: '옛 기기' };
+const PARTS = { lessons: '그림 설명', realcode: '진짜 코드', newcode: '만약에·내 카드 코드', turncode: '돌기·길 찾기 코드', find: '코딩 찾기', quiz: '코드 풀기', morequiz: '만약에·내 카드 코드 풀기', turnquiz: '돌기·빙글빙글 코드 풀기', untilquiz: '끝까지·길 찾기 코드 풀기', paint: '색칠 놀이', speed: '빠르기', rules: '만약에·깜짝·모자', advanced: '반복·만들기', cards: '내 카드·놀이·어른 화면', reading: '맞혀 보기·사과·도장', basic: '기본', together: '그리기·둘이서·상장', daily: '한 칸씩·오늘의 놀이·옮기기', graduate: '졸업', rest: '쉬는 시간·소식', kids: '함께 쓰는 아이', offline: '오프라인', oldDevice: '옛 기기' };
 // 오래 걸리는 갈래부터 늘어놓아야 마지막에 하나만 남아 기다리는 일이 없다. 오프라인은 화면 크기와 상관없어 한 번만 한다.
 const jobs = Object.keys(PARTS).filter((part, _, all) => !all.some(name => wanted.includes(name)) || wanted.includes(part)).flatMap(part => views.filter(view => (part !== 'offline' || view === views[0]) && (!view.parts || view.parts.includes(part))).map(view => ({ view, part })));
 
@@ -185,7 +185,7 @@ async function check({ name, width, height, touch }, part) {
   });
 
   /** 화면마다 여러 갈래를 따로 열어 동시에 돌린다. 저장소가 달라서 서로 영향을 주지 않는다. */
-  await { lessons, realcode, newcode, find, quiz, morequiz, paint, speed, basic, advanced, rules, reading, cards, together, daily, graduate, rest, kids, offline, oldDevice }[part]().catch(async error => { error.stack += `\n실패한 때: ${await scene()}`; throw error; });
+  await { lessons, realcode, newcode, turncode, find, quiz, morequiz, turnquiz, untilquiz, paint, speed, basic, advanced, rules, reading, cards, together, daily, graduate, rest, kids, offline, oldDevice }[part]().catch(async error => { error.stack += `\n실패한 때: ${await scene()}`; throw error; });
   assert.deepEqual(errors, []);
   assert.deepEqual([...hard], [], '누르기 어려운 단추');
   await context.close();
@@ -245,7 +245,7 @@ async function check({ name, width, height, touch }, part) {
 
   /** 진짜 코드 화면에서 함께 쓰는 것. */
   async function codeTools() {
-    await page.addInitScript(touch => { const key = 'kids-coding:progress-v1'; if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ input: touch ? 'touch' : 'mouse', unlockAll: true, lessons: ['seq', 'loop', 'draw', 'rule', 'card'] })); }, touch);
+    await page.addInitScript(touch => { const key = 'kids-coding:progress-v1'; if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ input: touch ? 'touch' : 'mouse', unlockAll: true, lessons: ['seq', 'loop', 'draw', 'rule', 'card', 'turn', 'spin', 'until', 'sense'] })); }, touch);
     const lines = () => page.locator('.code li > code').allTextContents();
     const meanings = () => page.locator('.code-mean').allTextContents();
     const record = () => page.evaluate(() => { const { done, fails } = JSON.parse(localStorage.getItem('kids-coding:progress-v1')); return JSON.stringify({ done, fails }); });
@@ -283,7 +283,8 @@ async function check({ name, width, height, touch }, part) {
     }
     async function open(id, title, place, told = 0) {
       await page.goto(`${base}#/play/${id}`); await page.getByRole('heading', { name: title, exact: true }).waitFor(); await place();
-      await press(button('출발')); await says('별을 먹었어'); await page.waitForTimeout(650); await fits(`${id} 성공`, true);
+      // 길 찾기 7은 마흔 걸음이 넘어서, 기기가 바쁘면 9초를 넘기기도 한다
+      await press(button('출발')); await says('별을 먹었어', 20_000); await page.waitForTimeout(650); await fits(`${id} 성공`, true);
       // 두 번 눌러도 열자마자 돌아가지 않는다
       await button('진짜 코드').dblclick(); if (told) assert.equal((await story(id)).length, told, `${id}: 처음 만나는 설명만 나와야 함`); else await page.waitForTimeout(650);
       await page.getByRole('heading', { name: '진짜 코드' }).waitFor(); await fits(`${id} 코드`, true);
@@ -345,6 +346,26 @@ async function check({ name, width, height, touch }, part) {
     const called = watch(); await press(button('실행')); await lit(3, [1, 5]); await shot('code-11-call'); assert.deepEqual(await called, { lit: [2, 3, 4, 6], hidden: [] }, '내 카드: 지금 하는 줄이 안 보임'); await says('코드대로 별까지 갔어', 20_000); await page.waitForTimeout(650);
   }
 
+  async function turncode() {
+    const { lines, meanings, part, nowSeen, lit, watch, open } = await codeTools();
+    const nose = () => page.evaluate(() => document.querySelector('.nose').style.transform);
+    // 돌기: 카드와 같은 이름으로 나오고, 처음 보던 쪽에서 시작해 돌 때마다 세모가 돈다
+    await open('turn-8', '돌기 8', async () => { for (const name of ['오른쪽 돌기', '앞으로', '왼쪽 돌기', '앞으로', '오른쪽 돌기', '앞으로']) await card(name); }, 3); await shot('code-12-turn');
+    assert.deepEqual(await lines(), ['오른쪽돌기()', '앞으로()', '왼쪽돌기()', '앞으로()', '오른쪽돌기()', '앞으로()']); assert.deepEqual((await meanings()).slice(0, 2), ['오른쪽으로 돌아!', '앞으로 한 칸 가!']); assert.equal(await nose(), 'rotate(0deg)');
+    await press(button('실행')); await lit(1, []); assert.equal(await nose(), 'rotate(90deg)'); await says('코드대로 별까지 갔어', 20_000); await fits('돌기 코드 성공', true); await page.waitForTimeout(650);
+    await press(part('오른쪽돌기').first()); assert.equal((await lines())[0], '앞으로()'); await press(button('실행')); await says('쿵!'); await page.waitForTimeout(650);
+    // 길 찾기: 막혔을 때만 하는 줄이 그 위의 두 줄과 함께 빛난다
+    await open('sense-7', '길 찾기 7', async () => { for (const name of ['앞으로', '막히면 왼쪽', '막히면 오른쪽', '막히면 오른쪽']) await card(name); }, 2); await shot('code-13-sense');
+    assert.deepEqual(await lines(), ['while not 별():', '앞으로()', 'if 막힘():', '왼쪽돌기()', 'if 막힘():', '오른쪽돌기()', 'if 막힘():', '오른쪽돌기()']); assert.equal((await meanings())[2], '만약 앞이 막혔으면');
+    const walls = watch(); await press(button('실행')); await lit(4, [1, 3]); assert.ok(await nowSeen(), '돌 때 지금 하는 줄이 안 보임'); await shot('code-14-wall'); await fits('길 찾기 코드 실행 중', true); assert.deepEqual(await walls, { lit: [2, 4, 6, 8], hidden: [] }, '길 찾기: 지금 하는 줄이 안 보임');
+    await says('별까지 갔어|여기서 멈췄어', 20_000); await page.waitForTimeout(650);
+    // 끝까지: 사과가 있으면 뜻에도 나오고, 제자리에서만 돌면 그렇게 말한다
+    await open('until-5', '끝까지 5', async () => { for (const name of ['오른쪽 돌기', '앞으로', '앞으로']) await card(name); }); assert.equal((await meanings())[0], '사과 다 먹고 별까지 되풀이해!');
+    for (const line of [2, 3]) await press(page.locator('.code li').nth(line).getByRole('button')); await shot('code-15-until'); await press(button('실행')); await says('제자리에서만', 20_000); await fits('맴도는 코드', true);
+    // 상장에 새 이름이 나온다
+    await patchSaved({ done: LEVEL_IDS.filter(id => id.startsWith('sense')) }); await page.goto(`${base}#/award/sense`); await says('코딩에서는 ‘알고리즘’'); await fits('길 찾기 상장'); await page.screenshot({ path: `output/${name}-code-16-award.png`, fullPage: true });
+  }
+
   /** 코드 풀기: 빈칸 채우기, 틀린 줄 고치기, 어디까지 갈지 맞히기. */
   async function quizTools() {
     await page.addInitScript(({ touch, done }) => { const key = 'kids-coding:progress-v1'; if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ input: touch ? 'touch' : 'mouse', done, codeStory: ['card', 'why', 'adult'] })); }, { touch, done: LEVEL_IDS.filter(id => /^seq|^loop-[1-4]$/.test(id)) });
@@ -370,14 +391,22 @@ async function check({ name, width, height, touch }, part) {
       const rows = [...document.querySelectorAll('.quiz-list li')].map(li => ({ li: li.getBoundingClientRect(), items: [...li.querySelectorAll('b, a, .quiz-lock')].map(el => ({ name: `${li.textContent}|${el.textContent}`, box: el.getBoundingClientRect() })) }));
       return rows.flatMap(({ li, items }) => items.filter(({ box }, i) => !inside(box, li) || items.some((other, j) => j > i && over(box, other.box))).map(({ name }) => name));
     }), [], `${label}: 번호가 겹치거나 밖으로 나감`); };
-    return { saved, calm, cell, run, change, at, next, listed, pointed };
+    /** 차례대로 모두 푼다. how는 별 놓기(줄, 칸), 고르기(이름), 고치기(줄, 누르는 수)다. */
+    const solve = async rest => {
+      for (const [i, [id, name, how, a, b]] of rest.entries()) {
+        await at(name, id); if (id === 'loop-3' || id === 'sense-4') { await run('어느 줄이'); await run('반짝이는 줄'); await pointed(name); }
+        if (how === 'star') await cell(a, b); else if (how === 'pick') await press(button(`${a} 고르기`)); else await change(a, b);
+        await run(how === 'star' ? '딱 맞혔어' : how === 'pick' ? '맞았어' : '고쳤다'); if (i < rest.length - 1) await next();
+      }
+    };
+    return { saved, calm, cell, run, change, at, next, listed, pointed, solve };
   }
 
   async function quiz() {
     const { saved, calm, cell, run, change, at, next, listed, pointed } = await quizTools();
 
     await page.goto(`${base}#/`); await press(page.getByRole('link', { name: '놀이방' })); await press(page.getByRole('link', { name: '코드 풀기' })); await page.getByRole('heading', { name: '코드 풀기' }).waitFor(); await listed('코드 풀기 목록'); await shot('quiz-list');
-    assert.equal(await page.locator('.quiz-row a').count(), 8); assert.equal(await page.getByText('별 3개 더!').count(), 2);
+    assert.equal(await page.locator('.quiz-row a').count(), 8); assert.equal(await page.getByText('별 3개 더!').count(), 6);
     await press(page.getByRole('link', { name: '순서 코드 1' })); await at('순서 코드 1', 'seq-1');
     // 맞히기: 별을 놓아야 실행되고, 틀리면 옮겨서 다시 한다
     await press(button('실행')); await says('먼저 별을'); await cell(1, 1); await run('여기까지 왔네'); await fits('틀린 맞히기', true); await shot('quiz-seq-1-miss'); await cell(2, 3); await run('딱 맞혔어'); await fits('맞힌 코드', true); await shot('quiz-seq-1-won'); await next();
@@ -398,17 +427,36 @@ async function check({ name, width, height, touch }, part) {
   }
 
   async function morequiz() {
-    const { saved, cell, run, change, at, next, listed, pointed } = await quizTools();
-    // 만약에와 내 카드도 모두 화면에 맞는다. 마지막까지 풀면 목록으로 간다
+    const { solve } = await quizTools();
+    // 만약에와 내 카드도 모두 화면에 맞는다
     await page.goto(`${base}#/`); await page.locator('.map .here').waitFor(); await patchSaved({ unlockAll: true, quizzes: ['seq-1', 'seq-2', 'seq-3', 'seq-4', 'loop-1'], codeStory: ['card', 'look', 'loop', 'mine', 'until', 'if', 'why', 'adult'] });
-    const rest = { 'loop-2': [['반복 코드 2', 'star', 2, 3]], 'loop-3': [['반복 코드 3', 'fix', 1, 1]], 'loop-4': [['반복 코드 4', 'pick', '오른쪽']], 'rule-1': [['만약에 코드 1', 'pick', '빨간꽃']], 'rule-2': [['만약에 코드 2', 'pick', '왼쪽']], 'rule-3': [['만약에 코드 3', 'fix', 5, 3]], 'rule-4': [['만약에 코드 4', 'pick', '하얀꽃']], 'card-1': [['내 카드 코드 1', 'star', 3, 4]], 'card-2': [['내 카드 코드 2', 'pick', '오른쪽']], 'card-3': [['내 카드 코드 3', 'fix', 3, 2]], 'card-4': [['내 카드 코드 4', 'pick', '오른쪽']] };
     await page.goto(`${base}#/quiz`); await press(page.getByRole('link', { name: '반복 코드 2' }));
-    for (const [id, [[name, how, a, b]]] of Object.entries(rest)) {
-      await at(name, id); if (id === 'loop-3') { await run('어느 줄이'); await run('반짝이는 줄'); await pointed(name); }
-      if (how === 'star') await cell(a, b); else if (how === 'pick') await press(button(`${a} 고르기`)); else await change(a, b);
-      await run(how === 'star' ? '딱 맞혔어' : how === 'pick' ? '맞았어' : '고쳤다'); if (id !== 'card-4') await next();
-    }
-    await press(button('목록으로')); await says('다 풀었어'); assert.equal((await saved()).quizzes.length, 16); await listed('다 푼 목록'); await shot('quiz-list-all');
+    await solve([['loop-2', '반복 코드 2', 'star', 2, 3], ['loop-3', '반복 코드 3', 'fix', 1, 1], ['loop-4', '반복 코드 4', 'pick', '오른쪽'], ['rule-1', '만약에 코드 1', 'pick', '빨간꽃'], ['rule-2', '만약에 코드 2', 'pick', '왼쪽'], ['rule-3', '만약에 코드 3', 'fix', 5, 3], ['rule-4', '만약에 코드 4', 'pick', '하얀꽃'], ['card-1', '내 카드 코드 1', 'star', 3, 4], ['card-2', '내 카드 코드 2', 'pick', '오른쪽'], ['card-3', '내 카드 코드 3', 'fix', 3, 2], ['card-4', '내 카드 코드 4', 'pick', '오른쪽']]);
+  }
+
+  async function turnquiz() {
+    const { solve } = await quizTools();
+    // 돌기와 빙글빙글: 세모로 보는 쪽을 알려 주고, 고르는 단추는 카드 그림이다
+    const known = ['seq', 'loop', 'rule', 'card'].flatMap(stage => [1, 2, 3, 4].map(i => `${stage}-${i}`));
+    await page.goto(`${base}#/`); await page.locator('.map .here').waitFor(); await patchSaved({ unlockAll: true, quizzes: known, codeStory: ['card', 'turn', 'loop', 'adult'] });
+    await page.goto(`${base}#/quiz`); await press(page.getByRole('link', { name: '돌기 코드 1' })); await page.getByRole('heading', { name: '돌기 코드 1' }).waitFor(); assert.equal(await page.locator('.nose').count(), 1); await page.getByRole('group', { name: '지렁이가 도착할 칸 고르기, 지렁이는 위쪽을 봐요' }).waitFor();
+    await solve([
+      ['turn-1', '돌기 코드 1', 'star', 2, 3], ['turn-2', '돌기 코드 2', 'pick', '오른쪽돌기'], ['turn-3', '돌기 코드 3', 'fix', 2, 2], ['turn-4', '돌기 코드 4', 'star', 2, 3],
+      ['spin-1', '빙글빙글 코드 1', 'star', 2, 3], ['spin-2', '빙글빙글 코드 2', 'pick', '3'], ['spin-3', '빙글빙글 코드 3', 'pick', '오른쪽돌기'], ['spin-4', '빙글빙글 코드 4', 'fix', 1, 2],
+    ]);
+  }
+
+  async function untilquiz() {
+    const { saved, listed, solve } = await quizTools();
+    // 끝까지와 길 찾기: 마지막까지 풀면 목록으로 간다
+    const known = ['seq', 'loop', 'rule', 'card', 'turn', 'spin'].flatMap(stage => [1, 2, 3, 4].map(i => `${stage}-${i}`));
+    await page.goto(`${base}#/`); await page.locator('.map .here').waitFor(); await patchSaved({ unlockAll: true, quizzes: known, codeStory: ['card', 'turn', 'until', 'wall', 'adult'] });
+    await page.goto(`${base}#/quiz`); await press(page.getByRole('link', { name: '끝까지 코드 1' }));
+    await solve([
+      ['until-1', '끝까지 코드 1', 'pick', '앞으로'], ['until-2', '끝까지 코드 2', 'pick', '왼쪽돌기'], ['until-3', '끝까지 코드 3', 'fix', 3, 2], ['until-4', '끝까지 코드 4', 'pick', '왼쪽돌기'],
+      ['sense-1', '길 찾기 코드 1', 'pick', '오른쪽돌기'], ['sense-2', '길 찾기 코드 2', 'fix', 2, 2], ['sense-3', '길 찾기 코드 3', 'pick', '앞으로'], ['sense-4', '길 찾기 코드 4', 'fix', 4, 2],
+    ]);
+    await press(button('목록으로')); await says('다 풀었어'); assert.equal((await saved()).quizzes.length, 32); await listed('다 푼 목록'); await shot('quiz-list-all');
   }
 
   /** 코딩 찾기: 물건을 누르면 움직이고, 지금 하는 줄이 함께 빛난다. */
@@ -892,12 +940,14 @@ async function check({ name, width, height, touch }, part) {
     // 기기가 바쁘면 마흔 걸음이 넘는 실행은 9초를 넘기기도 한다
     await says('별을 먹었어', 20_000); assert.equal(await page.locator('.trace').count(), 12, '앞으로 카드마다 몸통 하나'); await fits('길 찾기 성공', true); await shot('64-sense7-won');
     // 글로 보기: 첫 줄부터 보이고, 닫는 단추도 늘 보인다
+    await page.goto(`${base}#/play/draw-3`); await page.getByRole('heading', { name: '그리기 3' }).waitFor(); for (const name of ['왼쪽', '아래', '오른쪽']) { await card(name); await press(button('또!')); await press(button('또!')); }
+    await press(button('출발')); await says('디귿을 그렸어', 20_000);
     await page.waitForTimeout(650); await press(button('글로 보기')); const blocks = page.getByRole('dialog', { name: '카드를 글로 쓰면' }); await blocks.waitFor();
-    assert.deepEqual(await blocks.locator('.block > span').allTextContents(), ['출발을 눌렀을 때', '별에 닿을 때까지 되풀이하기', '앞으로 한 칸 가기', '만약 앞이 막혔다면', '왼쪽으로 돌기', '만약 앞이 막혔다면', '오른쪽으로 돌기', '만약 앞이 막혔다면', '오른쪽으로 돌기']);
+    assert.deepEqual(await blocks.locator('.block > span').allTextContents(), ['출발을 눌렀을 때', '3번 되풀이하기', '왼쪽으로 한 칸 가기', '3번 되풀이하기', '아래로 한 칸 가기', '3번 되풀이하기', '오른쪽으로 한 칸 가기']);
     const seen = await page.evaluate(() => { const d = document.querySelector('dialog[open]'), box = el => el.getBoundingClientRect(); return { title: box(d.querySelector('h2')).top >= box(d).top, close: box(d.querySelector('.go-button')).bottom <= box(d).bottom, wide: d.scrollWidth <= d.clientWidth }; });
     assert.deepEqual(seen, { title: true, close: true, wide: true }, '글로 보기 창'); await fits('글로 보기'); await shot('65-blocks');
     // 두 번 눌러도 열자마자 닫히지 않고, 닫자마자 다음 문제로 넘어가지 않는다
-    await page.waitForTimeout(650); await press(button('좋아!')); await blocks.waitFor({ state: 'hidden' }); await page.evaluate(() => document.querySelector('.next-button').click()); await page.waitForTimeout(100); assert.ok(page.url().endsWith('#/play/sense-7'), '닫자마자 다음으로 넘어감');
+    await page.waitForTimeout(650); await press(button('좋아!')); await blocks.waitFor({ state: 'hidden' }); await page.evaluate(() => document.querySelector('.next-button').click()); await page.waitForTimeout(100); assert.ok(page.url().endsWith('#/play/draw-3'), '닫자마자 다음으로 넘어감');
     await page.waitForTimeout(650); await page.evaluate(() => { document.querySelector('.blocks-button').click(); document.querySelector('dialog[open]').click(); }); await page.waitForTimeout(100); assert.ok(await blocks.isVisible(), '열자마자 닫힘');
     await page.waitForTimeout(650); await page.evaluate(() => document.querySelector('dialog[open]').click()); await blocks.waitFor({ state: 'hidden' }); await page.waitForTimeout(650);
 

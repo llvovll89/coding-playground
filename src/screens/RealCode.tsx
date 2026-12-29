@@ -25,7 +25,7 @@ export function RealCode({ level, plan, world, onDone }: { level: Level; plan: P
   const [story, setStory] = useState<readonly StoryPage[]>(() => unseenStory(storyOf(first)));
   const { went, tooSoon } = useAfterGo();
   const running = phase === 'running';
-  const { run, last, now, bumped, board } = useCodeRun(level.rows, code, frame, running, () => setState(state => (frame < last ? { ...state, frame: frame + 1 } : { ...state, phase: 'done' })));
+  const { run, last, now, bumped, board } = useCodeRun(level.rows, code, level.face, frame, running, () => setState(state => (frame < last ? { ...state, frame: frame + 1 } : { ...state, phase: 'done' })));
   // '멈춤'을 누르려는 순간 끝나거나 '멈춤'을 두 번 누르면, 같은 자리에 생긴 '처음 코드로'나 '실행'이 눌린다.
   const afterRun = useAfterSteps(running, true);
   const done = phase === 'done';
@@ -34,12 +34,12 @@ export function RealCode({ level, plan, world, onDone }: { level: Level; plan: P
 
   function change(index: number) {
     const changed = changeLine(code, index), line = changed[index];
-    if (line.kind === 'go') playNote(line.dir); else playSound('tap');
+    if (line.kind === 'go') playNote(line.dir); else if (line.kind === 'act') playNote(line.card); else playSound('tap');
     setState({ code: changed, phase: 'edit', frame: 0 });
   }
 
   // key가 없으면 두 화면이 같은 단추를 돌려써서, '코드 보기'에 있던 초점이 '처음 코드로'에 남는다.
-  if (story.length) return <CodeStories key="story" pages={story} rows={level.rows} world={world} onDone={() => setStory([])} />;
+  if (story.length) return <CodeStories key="story" pages={story} rows={level.rows} face={level.face} world={world} onDone={() => setStory([])} />;
 
   return (
     <Scene key="code" world={world}>

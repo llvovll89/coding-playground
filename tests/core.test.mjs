@@ -987,13 +987,16 @@ test('카드를 글로 쓴 것을 그대로 따라 하면 별에 닿는다', () 
   assert.ok(!runBlocks(m.getLevel('sense-1'), m.toBlocks(m.getLevel('sense-1'), { program: ['go', 'ifL'], times: [1, 1], loops: 1 })));
 });
 
+/** 제자리에서 돌거나 지나간 걸음은 빼고, 옮겨 간 자리만. */
+const walked = ({ result, uses }) => result.path.filter((_, i) => !i || !uses[i - 1].turned);
+
 test('진짜 코드: 푼 카드와 똑같이 별까지 가고, 한 번만 하는 것에는 for를 쓰지 않는다', () => {
   const levels = LEVELS.filter(m.hasCode);
-  assert.deepEqual([...new Set(levels.map(l => l.stage))].sort(), ['card', 'loop', 'rule', 'seq']);
+  assert.deepEqual([...new Set(levels.map(l => l.stage))].sort(), ['card', 'loop', 'rule', 'sense', 'seq', 'spin', 'turn', 'until']);
   for (const level of levels) {
-    const plan = m.answerOf(level), code = m.toCode(level, plan), run = m.runCode(level.rows, code);
+    const plan = m.answerOf(level), code = m.toCode(level, plan), run = m.runCode(level.rows, code, level.face);
     assert.equal(run.end, 'win', level.id);
-    assert.deepEqual(run.path, m.execute({ level, ...plan }).result.path, level.id);
+    assert.deepEqual(run.path, walked(m.execute({ level, ...plan })), level.id);
     assert.equal(run.dirs.length, run.path.length - 1); assert.equal(run.steps[run.steps.length - 1].at, run.path.length - 1);
     assert.ok(code.length <= 9, `${level.id}: 코드가 아홉 줄을 넘음`);
     // 안으로 들어간 줄은 언제나 콜론으로 끝난 줄 바로 아래에서 시작한다
@@ -1007,6 +1010,31 @@ test('진짜 코드: 푼 카드와 똑같이 별까지 가고, 한 번만 하는
   assert.equal(python(['up'], [1], 1, { mine: { kind: 'make', cards: ['me', 'left', 'me'] } }), 'def 내카드():\n    위()\n내카드()\n왼쪽()\n내카드()');
   // 비워 두고도 푼 꽃은 적지 않는다
   assert.equal(python(['right', null, 'up'], [1, 1, 1], 1, { rules: ['r', 'b'] }), '보기("오른쪽")\nwhile not 별():\n    if 파란꽃():\n        보기("위")\n    앞으로()');
+  // 돌기 단계의 카드. 막히면 카드는 if 한 줄과 그 속의 돌기 한 줄이 된다
+  assert.equal(python(['go', 'turnL'], [1, 1], 1, { face: 'up' }), '앞으로()\n왼쪽돌기()');
+  assert.equal(python(['go', 'turnR'], [1, 1], 3, { face: 'up' }), 'for i in range(3):\n    앞으로()\n    오른쪽돌기()');
+  assert.equal(python(['ifL', 'go'], [1, 1], 1, m.getLevel('sense-1')), 'while not 별():\n    if 막힘():\n        왼쪽돌기()\n    앞으로()');
+  // 사과가 있는 길에서는 다 먹어야 별을 먹는다고 알려 준다
+  assert.match(m.meaningOf(m.toCode(m.getLevel('until-5'), { program: ['go'], times: [1], loops: 1 })[0]), /사과/); assert.doesNotMatch(m.meaningOf(m.toCode(m.getLevel('until-1'), { program: ['go'], times: [1], loops: 1 })[0]), /사과/);
+});
+
+test('진짜 코드: 돌기 단계들은 어떤 카드를 놓아도 문제를 풀 때와 똑같이 간다', () => {
+  const ends = new Set(), missed = new Set();
+  for (const level of LEVELS.filter(l => l.face)) {
+    let lists = [[]];
+    for (let size = 1; size <= level.slots; size++) {
+      lists = lists.flatMap(list => m.turnCards(level).map(card => [...list, card]));
+      for (const program of lists) for (const loops of level.repeat ? [1, 2, 3, 4, 5] : [1]) {
+        const turned = m.runTurns(level, program, loops), run = m.runCode(level.rows, m.toCode(level, { program, times: program.map(() => 1), loops }), level.face);
+        const label = `${level.id} ${program} ${loops}`;
+        assert.deepEqual(run.path, walked(turned), label); assert.equal(run.end, turned.result.end.kind, label);
+        // 돌고 난 뒤에 보는 쪽도 같다. 그림의 세모가 이 각도로 돈다
+        const last = run.steps[run.steps.length - 1]; if (last) assert.equal(last.angle, turned.uses.findLast(use => !use.passed).angle, label);
+        ends.add(run.end); missed.add(run.miss);
+      }
+    }
+  }
+  assert.deepEqual([...ends].sort(), ['bump', 'round', 'short', 'win']); assert.deepEqual([...missed].map(String).sort(), ['apple', 'null', 'still']);
 });
 
 test('진짜 코드: 만약에와 내 카드는 어떤 카드를 놓아도 문제를 풀 때와 똑같이 간다', () => {
@@ -1030,6 +1058,11 @@ test('진짜 코드: 누르면 그 줄만 바뀌고, 여러 번 누르면 처음
   assert.deepEqual(press(0, m.MAX_TIMES), code);
   assert.equal(m.pythonOf(press(1, 1)), 'for i in range(3):\n    오른쪽()\n오른쪽()');
   assert.deepEqual(press(1, DIRS.length), code);
+  // 돌기 단계의 명령은 앞으로, 왼쪽돌기, 오른쪽돌기를 돈다
+  const turns = m.toCode({ face: 'up' }, { program: ['go'], times: [1], loops: 1 });
+  assert.deepEqual([1, 2, 3].map(times => m.pythonOf(press(0, times, turns))), ['왼쪽돌기()', '오른쪽돌기()', '앞으로()']);
+  // 줄과 맞지 않는 값은 넣지 않는다
+  assert.deepEqual(m.setValue(turns, 0, 'up'), turns); assert.deepEqual(m.setValue(code, 1, 'turnL'), code);
   // 보는 쪽도 바뀐다. 고칠 글자가 없는 줄은 그대로다
   const rule = m.toCode({ rules: ['r'] }, { program: ['right', 'down'], times: [1, 1], loops: 1 });
   assert.equal(m.textOf(press(3, 1, rule)[3]), '        보기("왼쪽")');
@@ -1043,15 +1076,21 @@ test('진짜 코드: 끝난 까닭을 말하고, 화면에 있는 코드로만 �
   assert.match(m.codeEndWords(m.runCode(rows, m.toCode({}, plan('up')))), /막혔어/);
   // 꽃 사이를 끝없이 오가면 멈춘다
   assert.match(m.codeEndWords(m.runCode(['r.Sb*'], m.toCode({ rules: ['r', 'b'] }, plan('right', 'right', 'left')))), /빙빙/);
+  // 돌기 단계: 제자리에서만 돌거나 사과를 남겼으면 그렇게 말한다
+  const told = (id, ...program) => { const level = m.getLevel(id); return m.codeEndWords(m.runCode(level.rows, m.toCode(level, plan(...program)), level.face)); };
+  assert.match(told('until-1', 'turnL'), /제자리/); assert.match(told('until-5', 'turnL', 'turnL', 'go'), /빙빙/); const square = m.getLevel('spin-5'); assert.match(m.codeEndWords(m.runCode(square.rows, m.toCode(square, plan('go', 'go')), square.face)), /사과/);
   const story = (program, level = {}, times = 1) => m.storyOf(m.toCode(level, { ...plan(...program), times: program.map(() => times) }));
   const ids = pages => pages.map(page => page.id);
-  const mine = { mine: { kind: 'use', cards: ['right', 'down'] } }, rules = { rules: ['r', 'b'] };
+  const mine = { mine: { kind: 'use', cards: ['right', 'down'] } }, rules = { rules: ['r', 'b'] }, sense = m.getLevel('sense-1');
+  assert.deepEqual(ids(story(['go'], { face: 'up' })), ['card', 'adult']); assert.deepEqual(ids(story(['go', 'turnL'], { face: 'up' })), ['card', 'turn', 'adult']);
+  assert.deepEqual(ids(story(['ifR', 'go'], sense)), ['card', 'turn', 'until', 'wall', 'adult']);
+  assert.deepEqual(story(['ifR', 'go'], sense)[3].rows.map(row => row.code), ['if 막힘():', '    오른쪽돌기()']);
   assert.deepEqual(ids(story(['right'])), ['card', 'why', 'adult']);
   assert.deepEqual(ids(story(['down'], {}, 4)), ['card', 'loop', 'why', 'adult']);
   assert.deepEqual(ids(story(['me'], mine)), ['card', 'mine', 'why', 'adult']);
   assert.deepEqual(ids(story(['right', 'down', 'left'], rules)), ['look', 'until', 'if', 'adult']);
   // 나올 수 있는 장은 모두 기록할 수 있어야 한다. 아니면 볼 때마다 다시 나온다
-  assert.deepEqual(m.STORY_IDS.filter(id => ![...story(['down'], {}, 4), ...story(['me'], mine), ...story(['right', 'down', 'left'], rules)].some(page => page.id === id)), []);
+  assert.deepEqual(m.STORY_IDS.filter(id => ![...story(['down'], {}, 4), ...story(['me'], mine), ...story(['right', 'down', 'left'], rules), ...story(['ifR', 'go'], sense)].some(page => page.id === id)), []);
   const codes = page => page.rows.map(row => row.code);
   assert.deepEqual(codes(story(['down'], {}, 4)[1]), ['for i in range(4):', '    아래()']);
   assert.deepEqual(codes(story(['left'])[1]), ['def 왼쪽():', '    지렁이.x -= 1']);
@@ -1081,9 +1120,11 @@ const quizRun = (state, ...actions) => {
 test('코드 풀기: 문제마다 답이 하나뿐이고, 옳은 코드는 끝까지 실행된다', () => {
   assert.equal(new Set(m.QUIZZES.map(quiz => quiz.id)).size, m.QUIZZES.length);
   assert.deepEqual([...new Set(m.QUIZZES.map(quiz => quiz.stage))], m.QUIZ_STAGES);
-  const values = line => ({ loop: [1, 2, 3, 4, 5], go: DIRS, look: DIRS })[line.kind] ?? [];
+  const values = line => ({ loop: [1, 2, 3, 4, 5], go: DIRS, look: DIRS, act: m.TURNS })[line.kind] ?? [];
+  for (const stage of m.QUIZ_STAGES) assert.equal(m.quizzesOf(stage).length, 4, stage);
   for (const quiz of m.QUIZZES) {
-    const { id, rows, code } = quiz, run = m.runCode(rows, code), wins = code => m.runCode(rows, code).end === 'win';
+    const { id, rows, code, face } = quiz, run = m.runCode(rows, code, face), wins = code => m.runCode(rows, code, face).end === 'win';
+    assert.equal(!!face, code.some(line => line.kind === 'act'), `${id}: 돌기 코드에는 처음에 보는 쪽이 있어야 함`);
     assert.equal(run.end, 'win', id); assert.ok(!run.cut, `${id}: 별에 닿고도 줄이 남음`);
     assert.ok(rows.every(row => row.length === rows[0].length), id); assert.ok(code.length <= 7, `${id}: 코드가 일곱 줄을 넘음`);
     if (quiz.kind === 'fill') {
@@ -1103,7 +1144,7 @@ test('코드 풀기: 문제마다 답이 하나뿐이고, 옳은 코드는 끝�
 test('코드 풀기: 고르고 실행하면 맞고, 틀릴수록 자세히 알려 준다', () => {
   const find = id => m.initQuiz(m.QUIZZES.find(quiz => quiz.id === id));
   for (const quiz of m.QUIZZES) {
-    const start = m.initQuiz(quiz), path = m.runCode(quiz.rows, quiz.code).path;
+    const start = m.initQuiz(quiz), path = m.runCode(quiz.rows, quiz.code, quiz.face).path;
     const presses = quiz.kind === 'fix' ? Array.from({ length: 5 }, (_, i) => i).find(n => m.valueOf(Array.from({ length: n }).reduce(code => m.changeLine(code, quiz.line), start.code)[quiz.line]) === m.answerValue(quiz)) : 0;
     const actions = quiz.kind === 'fill' ? [{ type: 'pick', value: m.answerValue(quiz) }] : quiz.kind === 'fix' ? Array.from({ length: presses }, () => ({ type: 'change', line: quiz.line })) : [{ type: 'star', at: path[path.length - 1] }];
     assert.equal(quizRun(start, ...actions).phase, 'won', quiz.id);
@@ -1122,6 +1163,12 @@ test('코드 풀기: 고르고 실행하면 맞고, 틀릴수록 자세히 알�
   state = quizRun(state, { type: 'change', line: 2 }, { type: 'change', line: 0 }); assert.match(state.say, /처음 코드로/);
   const back = m.quizReducer(state, { type: 'reset' }); assert.deepEqual(back.code, find('seq-3').code); assert.equal(back.misses, state.misses);
   assert.match(quizRun(quizRun(quizRun(find('loop-3')))).say, /3번으로 바꿔/);
+  // 돌기 단계: 고칠 명령의 이름까지 알려 주고, 제자리에서만 돌면 그렇게 말한다
+  assert.match(quizRun(quizRun(quizRun(find('turn-3')))).say, /‘왼쪽돌기’로 바꿔/); assert.match(quizRun(find('sense-3'), { type: 'pick', value: 'turnL' }).say, /제자리/);
+  // 답이 앞으로 가기면 돌라는 말로 들리지 않게 한다
+  const twice = (id, value) => quizRun(quizRun(find(id), { type: 'pick', value })).say;
+  assert.match(twice('until-1', 'turnL'), /가려면/); assert.match(twice('sense-3', 'turnR'), /가려면/); assert.match(twice('turn-2', 'go'), /어느 쪽을 볼지/);
+  assert.deepEqual(['go', 'turnL', 'turnR'].map(m.choiceText), ['앞으로', '왼쪽돌기', '오른쪽돌기']);
   // 맞히기: 지나친 칸과 가지 않은 칸을 다르게 말한다
   assert.match(quizRun(find('seq-1'), { type: 'star', at: { r: 2, c: 1 } }).say, /지나쳤어/); assert.match(quizRun(find('seq-1'), { type: 'star', at: { r: 0, c: 0 } }).say, /여기까지/); assert.match(m.quizReducer(find('seq-1'), { type: 'star', at: { r: 2, c: 0 } }).say, /나오는 곳/);
   // 멈춤은 첫걸음 뒤에만 받는다
@@ -1138,7 +1185,7 @@ test('코드 풀기: 카드로 배운 단계만큼 열리고, 푼 것은 별과 
   assert.equal(m.nextQuiz('seq-4', at({ ...loop, quizzes: stars('seq', 4) })).id, 'loop-1');
   assert.deepEqual(m.parseProgress('{"quizzes":["loop-2","x","seq-1","seq-1"]}').quizzes, ['seq-1', 'loop-2']); assert.deepEqual(['{"quizzes":7}', '{}'].map(raw => m.parseProgress(raw).quizzes), [[], []]);
   // 그 단계에서 처음 나오는 문법을 모두 풀어 준다
-  assert.deepEqual(m.QUIZ_STAGES.map(stage => m.quizStory({ stage }).map(page => page.id).join()), ['card,why,adult', 'card,loop,why,adult', 'look,until,if,adult', 'card,mine,why,adult']);
+  assert.deepEqual(m.QUIZ_STAGES.map(stage => m.quizStory({ stage }).map(page => page.id).join()), ['card,why,adult', 'card,loop,why,adult', 'look,until,if,adult', 'card,mine,why,adult', 'card,turn,adult', 'card,turn,loop,adult', 'card,turn,until,adult', 'card,turn,until,wall,adult']);
 });
 
 test('색칠 놀이: 서 있는 칸을 칠하고 가고, 종이 끝에서는 칠하고 멈춘다', () => {

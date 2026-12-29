@@ -9,7 +9,8 @@ export const LOOP_STEP_MS = 480;
 export const PASS_MS = 160;
 /** 별까지 되풀이하는 문제는 걸음이 예순을 넘기도 한다. 몇 바퀴 보고 나면 규칙을 알았으니 빨리 간다. */
 const SLOW_LAPS = 3;
-export const untilStep = (use: Use | undefined) => (use?.passed ? PASS_MS : LOOP_STEP_MS) * (use && use.loop > SLOW_LAPS ? .55 : 1);
+export const lapPace = (ms: number, lap = 1) => ms * (lap > SLOW_LAPS ? .55 : 1);
+export const untilStep = (use: Use | undefined) => lapPace(use?.passed ? PASS_MS : LOOP_STEP_MS, use?.loop);
 
 /** 지렁이의 빠르기(배). 0.5배는 어른 화면에서만 고른다. */
 export const SPEEDS = [.5, 1, 2, 3] as const;
