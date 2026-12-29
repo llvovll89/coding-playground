@@ -1002,12 +1002,17 @@ test('진짜 코드: 누르면 그 줄만 바뀌고, 여러 번 누르면 처음
   assert.deepEqual(press(up, DIRS.length), code);
 });
 
-test('진짜 코드: 끝난 까닭을 말하고, 어른에게는 화면에 있는 코드만 풀어 준다', () => {
+test('진짜 코드: 끝난 까닭을 말하고, 화면에 있는 코드로만 설명한다', () => {
   const rows = ['S..*'], words = times => m.codeEndWords(m.runCode(rows, [{ times, dirs: ['right'] }]));
   assert.match(words(3), /별까지 갔어/); assert.match(words(5), /여기서 멈췄어/); assert.match(words(2), /여기야/);
   assert.match(m.codeEndWords(m.runCode(rows, [{ times: null, dirs: ['up'] }])), /막혔어/);
-  assert.deepEqual(m.notesOf(m.toCode({ program: ['right'], times: [1], loops: 1 })).map(note => note.code), ['오른쪽()']);
-  assert.deepEqual(m.notesOf(m.toCode({ program: ['down'], times: [4], loops: 1 })).map(note => note.code), ['아래()', 'for i in range(4):', '안으로 들어간 줄', '줄의 순서']);
+  const story = (dir, times) => m.storyOf(m.toCode({ program: [dir], times: [times], loops: 1 }));
+  assert.deepEqual(story('right', 1).map(page => page.id), ['card', 'why', 'adult']);
+  assert.deepEqual(story('down', 4).map(page => page.id), m.STORY_IDS);
+  assert.deepEqual(story('down', 4)[1].rows.map(row => row.code), ['for i in range(4):', '    아래()']);
+  assert.deepEqual(story('left', 1)[1].rows.map(row => row.code), ['def 왼쪽():', '    지렁이.x -= 1']);
+  assert.deepEqual(m.parseProgress('{"codeStory":["why","x","card","card"]}').codeStory, ['card', 'why']);
+  assert.deepEqual(['{"codeStory":3}', '{}'].map(raw => m.parseProgress(raw).codeStory), [[], []]);
 });
 
 test('색칠 놀이: 서 있는 칸을 칠하고 가고, 종이 끝에서는 칠하고 멈춘다', () => {

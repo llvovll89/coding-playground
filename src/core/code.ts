@@ -34,10 +34,10 @@ export const pythonOf = (code: Code) => linesOf(code).map(({ chunk, at }) => {
 }).join('\n');
 
 const TOWARD: Record<Dir, string> = { up: '위로', down: '아래로', left: '왼쪽으로', right: '오른쪽으로' };
-/** 코드를 모르는 어른도 소리 내어 읽어 주면 되도록, 줄마다 옆에 붙이는 우리말. */
+/** 코드를 모르는 어른도 소리 내어 읽어 주면 되도록, 줄마다 옆에 붙이는 우리말. 지렁이에게 시키는 말로 쓴다. */
 export function meaningOf(code: Code, { chunk, at }: CodeLine): string {
   const { times, dirs } = code[chunk];
-  return at === null ? `${times}번 되풀이하기` : `${TOWARD[dirs[at]]} 한 칸 가기`;
+  return at === null ? `${times}번 되풀이해!` : `${TOWARD[dirs[at]]} 한 칸 가!`;
 }
 
 export function runCode(rows: MapRows, code: Code): { result: RunResult; steps: CodeStep[] } {
@@ -54,7 +54,7 @@ export const changeLine = (code: Code, line: CodeLine): Code => code.map((chunk,
 });
 
 export const CODE_WORDS = {
-  first: '네가 놓은 카드야! 코드로 쓰면 이렇게 돼.',
+  first: '지렁이한테 시키는 말이야. 실행을 눌러 봐!',
   running: '빛나는 줄을 잘 봐!',
   changed: '코드가 바뀌었어! 실행을 눌러 봐.',
 } as const;
@@ -64,16 +64,31 @@ export function codeEndWords({ result: { path, end }, steps }: ReturnType<typeof
   return end.kind === 'bump' ? '쿵! 코드대로 갔더니 막혔어. 또 바꿔 볼까?' : '코드대로 갔더니 여기야. 또 바꿔 볼까?';
 }
 
-/** 옆에 있는 어른이 읽는 풀이. 지금 화면의 코드에 나온 것만 적는다. */
-export function notesOf(code: Code): { code: string; what: string }[] {
-  const loop = code.find(({ times }) => times !== null);
+/** 코드가 무엇인지 풀어 주는 장. 카드가 코드가 되고(card), 되풀이를 쓰고(loop), 왜 움직이는지(why) 본 뒤에 어른이 읽을 것(adult)이 나온다. */
+export type StoryPage = { say: string } & (
+  | { id: 'card'; dir: Dir }
+  | { id: 'loop' | 'why'; rows: readonly { code: string; what: string }[] }
+  | { id: 'adult'; ask: string });
+export type StoryId = StoryPage['id'];
+export const STORY_IDS: readonly StoryId[] = ['card', 'loop', 'why', 'adult'];
+
+/** 명령을 부르면 컴퓨터가 하는 일. 파이썬으로 그려도 되는 모양이다. */
+const INSIDE: Record<Dir, string> = { up: '지렁이.y += 1', down: '지렁이.y -= 1', left: '지렁이.x -= 1', right: '지렁이.x += 1' };
+
+/** 지금 화면에 있는 코드로 설명한다. 되풀이가 없는 코드에서는 되풀이를 말하지 않는다. */
+export function storyOf(code: Code): StoryPage[] {
   const { dirs: [dir] } = code[0];
+  const loop = code.find(({ times }) => times !== null);
   return [
-    { code: `${DIR_NAME[dir]}()`, what: `“${TOWARD[dir]} 한 칸 가!” 하고 시키는 말입니다. 괄호 ()는 “지금 해!”라는 뜻입니다.` },
-    ...(loop ? [
-      { code: `for i in range(${loop.times}):`, what: `“아래 줄을 ${loop.times}번 되풀이해!”라는 뜻입니다. 숫자만 보면 됩니다. 나머지 영어는 되풀이한다는 표시입니다.` },
-      { code: '안으로 들어간 줄', what: '왼쪽이 비어 있는 줄만 되풀이합니다. 어디까지 되풀이할지 빈칸으로 알려 주는 것입니다.' },
-    ] : []),
-    ...(linesOf(code).length > 1 ? [{ code: '줄의 순서', what: '맨 윗줄부터 아래로 한 줄씩 합니다. 카드를 왼쪽부터 놓은 것과 같습니다.' }] : []),
+    { id: 'card', dir, say: '카드를 놓는 대신 글로 시키는 거야. 이게 코딩이야!' },
+    ...(loop ? [{ id: 'loop' as const, say: '똑같은 말을 여러 번 쓰지 않아도 돼. 숫자만 잘 봐!', rows: [
+      { code: `for i in range(${loop.times}):`, what: `아래 줄을 ${loop.times}번 되풀이해!` },
+      { code: `    ${DIR_NAME[loop.dirs[0]]}()`, what: '안으로 들어간 줄만 되풀이하는 거야' },
+    ] }] : []),
+    { id: 'why', say: `컴퓨터는 ‘${DIR_NAME[dir]}’ 카드를 몰라. 그래서 뜻을 미리 적어 둬. 이게 ‘함수’야!`, rows: [
+      { code: `def ${DIR_NAME[dir]}():`, what: '이 말을 들으면' },
+      { code: `    ${INSIDE[dir]}`, what: `지렁이를 ${TOWARD[dir]} 한 칸 옮겨!` },
+    ] },
+    { id: 'adult', say: '이건 어른이 읽는 거야. 옆에 있는 어른에게 보여 줘!', ask: loop ? '“숫자를 바꾸면 지렁이가 어디까지 갈까?”' : '“이 글자를 바꾸면 지렁이가 어디로 갈까?”' },
   ];
 }

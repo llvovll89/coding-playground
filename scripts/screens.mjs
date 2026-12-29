@@ -243,20 +243,34 @@ async function check({ name, width, height, touch }, part) {
     const part = text => page.locator('.code').getByRole('button', { name: text });
     /** 지금 하는 줄은 코드가 다 보이지 않는 낮은 화면에서도 보여야 한다. */
     const nowSeen = () => page.evaluate(() => { const now = document.querySelector('.code .now').getBoundingClientRect(), box = document.querySelector('.code').getBoundingClientRect(); return now.top >= box.top - 1 && now.bottom <= box.bottom + 1; });
-    async function open(id, title, place) {
+    /** 설명을 끝까지 넘기며 제목이 된 말을 모은다. 두 번 눌러도 한 장씩만 넘어간다. */
+    async function story(label) {
+      const said = [];
+      await page.getByRole('heading', { name: '이게 뭐야?' }).waitFor(); await page.waitForTimeout(650);
+      for (let more = true; more;) {
+        said.push(await page.locator('.say p').textContent()); await fits(`${label} 설명 ${said.length}`, true); await shot(`code-0-${label}-${said.length}`);
+        assert.ok(await page.evaluate(() => { const box = document.querySelector('.story'); return box.scrollWidth <= box.clientWidth; }), `${label} 설명 ${said.length}: 넘침`);
+        more = await button('다음').count() > 0; await button(more ? '다음' : '코드 보기').dblclick(); await page.waitForTimeout(650);
+      }
+      await page.getByRole('heading', { name: '진짜 코드' }).waitFor(); assert.equal(await button('실행').count(), 1, `${label}: 두 번 눌러서 실행됨`);
+      return said;
+    }
+    async function open(id, title, place, told = 0) {
       await page.goto(`${base}#/play/${id}`); await page.getByRole('heading', { name: title, exact: true }).waitFor(); await place();
       await press(button('출발')); await says('별을 먹었어'); await page.waitForTimeout(650); await fits(`${id} 성공`, true);
       // 두 번 눌러도 열자마자 돌아가지 않는다
-      await button('진짜 코드').dblclick(); await page.waitForTimeout(650); await page.getByRole('heading', { name: '진짜 코드' }).waitFor(); await fits(`${id} 코드`, true);
+      await button('진짜 코드').dblclick(); if (told) assert.equal((await story(id)).length, told, `${id}: 처음 만나는 설명만 나와야 함`); else await page.waitForTimeout(650);
+      await page.getByRole('heading', { name: '진짜 코드' }).waitFor(); await fits(`${id} 코드`, true);
       assert.equal(await page.evaluate(() => { const box = document.querySelector('.code'); return box.scrollWidth <= box.clientWidth && [...box.querySelectorAll('li')].every(li => li.offsetHeight <= 50); }), true, `${id}: 코드 줄이 넘치거나 접힘`);
     }
+    // 처음 열면 카드가 코드가 되는 것부터 보여 준다
     // 순서: 여섯 줄이 카드와 같은 차례로 나오고, 한 줄씩 빛난다
-    await open('seq-9', '순서 9', async () => { for (const name of await wayOut()) await card(name); }); await shot('code-1-seq');
-    assert.deepEqual(await lines(), ['아래()', '아래()', '오른쪽()', '오른쪽()', '위()', '위()']); assert.equal((await meanings())[2], '오른쪽으로 한 칸 가기');
+    await open('seq-9', '순서 9', async () => { for (const name of await wayOut()) await card(name); }, 3); await shot('code-1-seq');
+    assert.deepEqual(await lines(), ['아래()', '아래()', '오른쪽()', '오른쪽()', '위()', '위()']); assert.equal((await meanings())[2], '오른쪽으로 한 칸 가!');
     await press(button('실행')); await page.locator('.code li:last-child.now').waitFor(); assert.ok(await nowSeen(), '지금 하는 줄이 안 보임'); await says('코드대로 별까지 갔어'); await fits('코드 성공', true);
     // 되풀이: 숫자를 눌러 고치면 지렁이가 다르게 가고, 별과 틀린 횟수는 그대로다
-    await open('loop-4', '반복 4', async () => { for (const name of ['위', '오른쪽', '아래']) { await card(name); await press(button('또!')); await press(button('또!')); } }); await shot('code-2-loop');
-    assert.deepEqual(await lines(), ['for i in range(3):', '위()', 'for i in range(3):', '오른쪽()', 'for i in range(3):', '아래()']); assert.deepEqual((await meanings()).slice(0, 2), ['3번 되풀이하기', '위로 한 칸 가기']);
+    await open('loop-4', '반복 4', async () => { for (const name of ['위', '오른쪽', '아래']) { await card(name); await press(button('또!')); await press(button('또!')); } }, 1); await shot('code-2-loop');
+    assert.deepEqual(await lines(), ['for i in range(3):', '위()', 'for i in range(3):', '오른쪽()', 'for i in range(3):', '아래()']); assert.deepEqual((await meanings()).slice(0, 2), ['3번 되풀이해!', '위로 한 칸 가!']);
     const before = await record();
     await press(button('실행')); await page.getByText('3번 중 2번째').first().waitFor(); assert.ok(await nowSeen()); await shot('code-3-run'); await fits('코드 실행 중', true);
     await says('코드대로 별까지 갔어'); await page.waitForTimeout(650); await press(part('3번').first()); await says('코드가 바뀌었어'); assert.equal((await lines())[0], 'for i in range(4):'); await fits('고친 코드', true);
@@ -267,11 +281,12 @@ async function check({ name, width, height, touch }, part) {
     await press(button('처음 코드로')); await page.waitForTimeout(650); await goThenPress(150); assert.equal(await button('멈춤').count(), 1, '실행을 두 번 누르니 멈춤');
     // 멈춤을 두 번 눌러도 다시 실행되지 않는다
     await page.waitForTimeout(650); await page.evaluate(() => { document.querySelector('.stop-button').click(); setTimeout(() => document.querySelector('.desk .go-button').click(), 150); }); await page.waitForTimeout(650); assert.equal(await button('실행').count(), 1, '멈춤을 두 번 누르니 다시 실행됨'); assert.equal(await page.locator('.trace').count(), 0);
-    // 어른 설명: 지금 보이는 코드를 풀어 주고, 두 번 눌러도 바로 닫히지 않는다
-    await page.waitForTimeout(650); await button('어른 설명').dblclick(); const notes = page.getByRole('dialog', { name: /어른께/ }); await notes.waitFor(); await fits('어른 설명'); await shot('code-5-notes');
-    assert.deepEqual(await notes.locator('dt').allTextContents(), ['위()', 'for i in range(3):', '안으로 들어간 줄', '줄의 순서']);
-    assert.ok(await page.evaluate(() => { const d = document.querySelector('dialog[open]'); return d.scrollWidth <= d.clientWidth && d.querySelector('h2').getBoundingClientRect().top >= d.getBoundingClientRect().top; }), '어른 설명이 넘침');
-    await page.waitForTimeout(650); await page.evaluate(() => { document.querySelector('dialog[open] .blocks-close').click(); setTimeout(() => document.querySelector('.desk .go-button').click(), 150); }); await notes.waitFor({ state: 'hidden' }); await page.waitForTimeout(300); assert.equal(await button('실행').count(), 1, '설명을 닫자마자 실행됨');
+    // 다시 보기: 네 장이 다 나오고, 고친 코드로 설명한다. 건너뛰어도 고친 코드가 남는다
+    await page.waitForTimeout(650); await press(part('3번').first()); await press(button('이게 뭐야?')); const said = await story('again'); assert.equal(said.length, 4); assert.match(said[2], /함수/); assert.equal((await lines())[0], 'for i in range(4):');
+    await press(button('이게 뭐야?')); await page.waitForTimeout(650); await button('건너뛰기').dblclick(); await page.waitForTimeout(650); await button('실행').waitFor(); assert.equal((await lines())[0], 'for i in range(4):');
+    // 키보드로 설명을 닫고 Enter를 또 눌러도, 초점이 '돌아가기'나 '처음 코드로'에 남아 고친 코드를 잃지 않는다
+    await press(button('이게 뭐야?')); await page.waitForTimeout(650); await button('건너뛰기').focus(); await page.keyboard.press('Enter'); await button('실행').waitFor(); await page.waitForTimeout(650); await page.keyboard.press('Enter'); await page.waitForTimeout(100);
+    assert.equal(await page.evaluate(() => document.activeElement.tagName), 'H1', '닫은 설명의 초점이 단추에 남음'); assert.equal((await lines())[0], 'for i in range(4):');
     // 돌아가면 푼 화면 그대로고, 두 번 눌러도 다시 열리지 않는다
     await page.waitForTimeout(650); await button('돌아가기').dblclick(); await page.waitForTimeout(650); await page.getByRole('heading', { name: '반복 4' }).waitFor(); assert.equal(await page.locator('.program .card').count(), 3); await page.getByRole('link', { name: '다음' }).waitFor();
     // 새 모자를 받은 문제에서 코드를 보고 와도 알림이 남는다. 오늘의 세 번째 문제라 도장으로 받은 색도 함께 나온다
