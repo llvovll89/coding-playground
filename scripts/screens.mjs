@@ -26,7 +26,7 @@ const VIEWS = SAFARI ? [
   { name: 'tablet', width: 768, height: 1024, touch: true },
   { name: 'laptop', width: 1280, height: 800, touch: false },
   // 낮은 창에서 넘칠 수 있는 것은 줄이 많은 코드뿐이라 그 갈래만 본다.
-  { name: 'laptop-short', width: 1024, height: 640, touch: false, parts: ['realcode', 'applecode', 'newcode', 'turncode', 'find', 'quiz', 'morequiz', 'turnquiz', 'untilquiz'] },
+  { name: 'laptop-short', width: 1024, height: 640, touch: false, parts: ['realcode', 'applecode', 'drawcode', 'newcode', 'turncode', 'find', 'quiz', 'morequiz', 'turnquiz', 'untilquiz'] },
 ];
 /** 지도에 놓인 문제들. 배우는 차례대로. */
 const LEVEL_IDS = Object.entries({ seq: 10, guess: 8, apple: 8, fix: 6, loop: 8, draw: 8, rule: 8, card: 8, turn: 8, spin: 8, until: 8, sense: 8 }).flatMap(([stage, count]) => Array.from({ length: count }, (_, i) => `${stage}-${i + 1}`));
@@ -37,7 +37,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 // 화면이나 갈래 이름을 주면 그것만 본다: npm run check:screens -- phone laptop offline
 const wanted = process.argv.slice(2);
 const views = VIEWS.filter((view, _, all) => !all.some(({ name }) => wanted.includes(name)) || wanted.includes(view.name));
-const PARTS = { lessons: '그림 설명', realcode: '진짜 코드', applecode: '사과 모으기·고치기 코드', newcode: '만약에·내 카드 코드', turncode: '돌기·길 찾기 코드', find: '코딩 찾기', quiz: '코드 풀기', morequiz: '만약에·내 카드 코드 풀기', turnquiz: '돌기·빙글빙글 코드 풀기', untilquiz: '끝까지·길 찾기 코드 풀기', paint: '색칠 놀이', speed: '빠르기', rules: '만약에·깜짝·모자', advanced: '반복·만들기', cards: '내 카드·놀이·어른 화면', reading: '맞혀 보기·사과·도장', basic: '기본', together: '그리기·둘이서·상장', daily: '한 칸씩·오늘의 놀이·옮기기', graduate: '졸업', rest: '쉬는 시간·소식', kids: '함께 쓰는 아이', offline: '오프라인', oldDevice: '옛 기기' };
+const PARTS = { lessons: '그림 설명', realcode: '진짜 코드', applecode: '사과 모으기·고치기 코드', drawcode: '그리기 코드', newcode: '만약에·내 카드 코드', turncode: '돌기·길 찾기 코드', find: '코딩 찾기', quiz: '코드 풀기', morequiz: '만약에·내 카드 코드 풀기', turnquiz: '돌기·빙글빙글 코드 풀기', untilquiz: '끝까지·길 찾기 코드 풀기', paint: '색칠 놀이', speed: '빠르기', rules: '만약에·깜짝·모자', advanced: '반복·만들기', cards: '내 카드·놀이·어른 화면', reading: '맞혀 보기·사과·도장', basic: '기본', together: '그리기·둘이서·상장', daily: '한 칸씩·오늘의 놀이·옮기기', graduate: '졸업', rest: '쉬는 시간·소식', kids: '함께 쓰는 아이', offline: '오프라인', oldDevice: '옛 기기' };
 // 오래 걸리는 갈래부터 늘어놓아야 마지막에 하나만 남아 기다리는 일이 없다. 오프라인은 화면 크기와 상관없어 한 번만 한다.
 const jobs = Object.keys(PARTS).filter((part, _, all) => !all.some(name => wanted.includes(name)) || wanted.includes(part)).flatMap(part => views.filter(view => (part !== 'offline' || view === views[0]) && (!view.parts || view.parts.includes(part))).map(view => ({ view, part })));
 
@@ -185,7 +185,7 @@ async function check({ name, width, height, touch }, part) {
   });
 
   /** 화면마다 여러 갈래를 따로 열어 동시에 돌린다. 저장소가 달라서 서로 영향을 주지 않는다. */
-  await { lessons, realcode, applecode, newcode, turncode, find, quiz, morequiz, turnquiz, untilquiz, paint, speed, basic, advanced, rules, reading, cards, together, daily, graduate, rest, kids, offline, oldDevice }[part]().catch(async error => { error.stack += `\n실패한 때: ${await scene()}`; throw error; });
+  await { lessons, realcode, applecode, drawcode, newcode, turncode, find, quiz, morequiz, turnquiz, untilquiz, paint, speed, basic, advanced, rules, reading, cards, together, daily, graduate, rest, kids, offline, oldDevice }[part]().catch(async error => { error.stack += `\n실패한 때: ${await scene()}`; throw error; });
   assert.deepEqual(errors, []);
   assert.deepEqual([...hard], [], '누르기 어려운 단추');
   await context.close();
@@ -281,10 +281,10 @@ async function check({ name, width, height, touch }, part) {
       await page.getByRole('heading', { name: '진짜 코드' }).waitFor(); assert.equal(await button('실행').count(), 1, `${label}: 두 번 눌러서 실행됨`);
       return said;
     }
-    async function open(id, title, place, told = 0) {
+    async function open(id, title, place, told = 0, cheer = '별을 먹었어') {
       await page.goto(`${base}#/play/${id}`); await page.getByRole('heading', { name: title, exact: true }).waitFor(); await place();
       // 길 찾기 7은 마흔 걸음이 넘어서, 기기가 바쁘면 9초를 넘기기도 한다
-      await press(button('출발')); await says('별을 먹었어', 20_000); await page.waitForTimeout(650); await fits(`${id} 성공`, true);
+      await press(button('출발')); await says(cheer, 20_000); await page.waitForTimeout(650); await fits(`${id} 성공`, true);
       // 두 번 눌러도 열자마자 돌아가지 않는다
       await button('진짜 코드').dblclick(); if (told) assert.equal((await story(id)).length, told, `${id}: 처음 만나는 설명만 나와야 함`); else await page.waitForTimeout(650);
       await page.getByRole('heading', { name: '진짜 코드' }).waitFor(); await fits(`${id} 코드`, true);
@@ -326,9 +326,6 @@ async function check({ name, width, height, touch }, part) {
     // 묶음을 되풀이하는 문제
     await open('loop-8', '반복 8', async () => { for (const name of ['오른쪽', '아래', '아래']) await card(name); await press(button('또!')); }); await shot('code-6-all');
     assert.deepEqual(await lines(), ['for i in range(2):', '오른쪽()', '아래()', '아래()']);
-    // 아직 넣지 않은 단계는 전처럼 글로 보여 준다
-    await page.goto(`${base}#/play/draw-1`); await page.getByRole('heading', { name: '그리기 1' }).waitFor(); for (const name of ['오른쪽', '아래']) { await card(name); await press(button('또!')); await press(button('또!')); }
-    await press(button('출발')); await says('기역을 그렸어'); assert.equal(await button('진짜 코드').count(), 0); assert.equal(await button('글로 보기').count(), 1);
     // 상장에서 코딩에서 쓰는 이름을 알려 준다
     await patchSaved({ done: LEVEL_IDS.filter(id => id.startsWith('loop')) }); await page.goto(`${base}#/award/loop`); await says('코딩에서는 ‘반복’'); await page.getByText('코딩에서 배운 것: 반복(되풀이하기)').waitFor(); await fits('반복 상장'); await page.screenshot({ path: `output/${name}-code-7-award.png`, fullPage: true });
   }
@@ -345,6 +342,15 @@ async function check({ name, width, height, touch }, part) {
     await open('fix-2', '고치기 2', () => card('아래')); await shot('code-18-fix'); assert.deepEqual(await lines(), ['오른쪽()', '아래()', '아래()']); assert.equal(await part('아래').count(), 2);
     await press(button('실행')); await says('코드대로 별까지 갔어'); await fits('고치기 코드 성공', true);
     await patchSaved({ done: LEVEL_IDS.filter(id => id.startsWith('fix')) }); await page.goto(`${base}#/award/fix`); await says('코딩에서는 ‘디버깅’'); await page.getByText('코딩에서 배운 것: 디버깅(틀린 곳을 찾아 고치기)').waitFor(); await fits('고치기 상장'); await page.screenshot({ path: `output/${name}-code-19-award.png`, fullPage: true });
+  }
+
+  async function drawcode() {
+    const { lines, watch, open } = await codeTools();
+    // 카드 여섯 장을 저마다 되풀이해 열두 줄이다. 길을 밀어내지 않고, 지금 하는 줄이 늘 보인다
+    await open('draw-8', '그리기 8', async () => { for (const name of ['위', '오른쪽', '아래', '오른쪽', '위', '오른쪽']) { await card(name); await press(button('또!')); } }, 4, '물결을 그렸어'); await shot('code-20-draw');
+    assert.deepEqual(await lines(), ['위()', '오른쪽()', '아래()', '오른쪽()', '위()', '오른쪽()'].flatMap(line => ['for i in range(2):', line]));
+    const cell = () => page.evaluate(() => document.querySelector('.board .cell').getBoundingClientRect().width); assert.ok(await cell() >= 24, `길이 너무 작음 ${await cell()}`);
+    const seen = watch(); await press(button('실행')); assert.deepEqual(await seen, { lit: [2, 4, 6, 8, 10, 12], hidden: [] }, '그리기: 지금 하는 줄이 안 보임'); await says('코드대로 별까지 갔어'); await fits('그리기 코드 성공', true); await shot('code-21-draw-won');
   }
 
   async function newcode() {
@@ -954,14 +960,14 @@ async function check({ name, width, height, touch }, part) {
     // 기기가 바쁘면 마흔 걸음이 넘는 실행은 9초를 넘기기도 한다
     await says('별을 먹었어', 20_000); assert.equal(await page.locator('.trace').count(), 12, '앞으로 카드마다 몸통 하나'); await fits('길 찾기 성공', true); await shot('64-sense7-won');
     // 글로 보기: 첫 줄부터 보이고, 닫는 단추도 늘 보인다
-    await page.goto(`${base}#/play/draw-3`); await page.getByRole('heading', { name: '그리기 3' }).waitFor(); for (const name of ['왼쪽', '아래', '오른쪽']) { await card(name); await press(button('또!')); await press(button('또!')); }
-    await press(button('출발')); await says('디귿을 그렸어', 20_000);
+    const myWay = '#/play/my-roootoxoooooosooo'; await page.goto(`${base}${myWay}`); await page.getByRole('heading', { name: '내 길', exact: true }).waitFor(); for (const name of ['막히면 왼쪽', '앞으로', '막히면 오른쪽', '막히면 오른쪽']) await card(name);
+    await press(button('출발')); await says('별을 먹었어', 20_000); assert.equal(await button('진짜 코드').count(), 0);
     await page.waitForTimeout(650); await press(button('글로 보기')); const blocks = page.getByRole('dialog', { name: '카드를 글로 쓰면' }); await blocks.waitFor();
-    assert.deepEqual(await blocks.locator('.block > span').allTextContents(), ['출발을 눌렀을 때', '3번 되풀이하기', '왼쪽으로 한 칸 가기', '3번 되풀이하기', '아래로 한 칸 가기', '3번 되풀이하기', '오른쪽으로 한 칸 가기']);
+    assert.deepEqual(await blocks.locator('.block > span').allTextContents(), ['출발을 눌렀을 때', '별에 닿을 때까지 되풀이하기', '만약 앞이 막혔다면', '왼쪽으로 돌기', '앞으로 한 칸 가기', '만약 앞이 막혔다면', '오른쪽으로 돌기', '만약 앞이 막혔다면', '오른쪽으로 돌기']);
     const seen = await page.evaluate(() => { const d = document.querySelector('dialog[open]'), box = el => el.getBoundingClientRect(); return { title: box(d.querySelector('h2')).top >= box(d).top, close: box(d.querySelector('.go-button')).bottom <= box(d).bottom, wide: d.scrollWidth <= d.clientWidth }; });
     assert.deepEqual(seen, { title: true, close: true, wide: true }, '글로 보기 창'); await fits('글로 보기'); await shot('65-blocks');
     // 두 번 눌러도 열자마자 닫히지 않고, 닫자마자 다음 문제로 넘어가지 않는다
-    await page.waitForTimeout(650); await press(button('좋아!')); await blocks.waitFor({ state: 'hidden' }); await page.evaluate(() => document.querySelector('.next-button').click()); await page.waitForTimeout(100); assert.ok(page.url().endsWith('#/play/draw-3'), '닫자마자 다음으로 넘어감');
+    await page.waitForTimeout(650); await press(button('좋아!')); await blocks.waitFor({ state: 'hidden' }); await page.evaluate(() => document.querySelector('.next-button').click()); await page.waitForTimeout(100); assert.ok(page.url().endsWith(myWay), '닫자마자 다음으로 넘어감');
     await page.waitForTimeout(650); await page.evaluate(() => { document.querySelector('.blocks-button').click(); document.querySelector('dialog[open]').click(); }); await page.waitForTimeout(100); assert.ok(await blocks.isVisible(), '열자마자 닫힘');
     await page.waitForTimeout(650); await page.evaluate(() => document.querySelector('dialog[open]').click()); await blocks.waitFor({ state: 'hidden' }); await page.waitForTimeout(650);
 

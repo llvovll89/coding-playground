@@ -992,13 +992,14 @@ const walked = ({ result, uses }) => result.path.filter((_, i) => !i || !uses[i 
 
 test('진짜 코드: 푼 카드와 똑같이 별까지 가고, 한 번만 하는 것에는 for를 쓰지 않는다', () => {
   const levels = LEVELS.filter(m.hasCode);
-  assert.deepEqual([...new Set(levels.map(l => l.stage))].sort(), ['apple', 'card', 'fix', 'loop', 'rule', 'sense', 'seq', 'spin', 'turn', 'until']);
+  assert.deepEqual([...new Set(levels.map(l => l.stage))].sort(), ['apple', 'card', 'draw', 'fix', 'loop', 'rule', 'sense', 'seq', 'spin', 'turn', 'until']);
   for (const level of levels) {
     const plan = m.answerOf(level), code = m.toCode(level, plan), run = m.runCode(level.rows, code, level.face);
     assert.equal(run.end, 'win', level.id);
     assert.deepEqual(run.path, walked(m.execute({ level, ...plan })), level.id);
     assert.equal(run.dirs.length, run.path.length - 1); assert.equal(run.steps[run.steps.length - 1].at, run.path.length - 1);
-    assert.ok(code.length <= 9, `${level.id}: 코드가 아홉 줄을 넘음`);
+    // 그리기는 카드가 여섯 장까지라 길다. 화면에서는 지금 하는 줄을 따라간다
+    assert.ok(code.length <= (level.stage === 'draw' ? 12 : 9), `${level.id}: 코드가 너무 긺`);
     // 안으로 들어간 줄은 언제나 콜론으로 끝난 줄 바로 아래에서 시작한다
     code.forEach((line, i) => assert.equal(line.depth - (code[i - 1]?.depth ?? 0) > 0, i > 0 && m.textOf(code[i - 1]).endsWith(':'), `${level.id}: ${i}번째 줄의 들여쓰기`));
     run.steps.forEach(({ line, around }) => around.forEach(at => assert.ok(m.textOf(code[at]).endsWith(':') || code[at].kind === 'call', `${level.id}: ${line}을 품은 줄`)));

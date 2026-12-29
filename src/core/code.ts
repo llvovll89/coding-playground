@@ -28,8 +28,8 @@ export type CodeLine =
   | { depth: number; kind: 'def' | 'call' | 'ahead' | 'wall' };
 export type Code = readonly CodeLine[];
 
-/** 진짜 코드를 보여 주는 단계. 나머지는 글로 보여 준다(blocks.ts). */
-const CODE_STAGES: readonly Level['stage'][] = ['seq', 'apple', 'fix', 'loop', 'rule', 'card', 'turn', 'spin', 'until', 'sense'];
+/** 진짜 코드를 보여 주는 단계. 맞혀 보기는 카드를 놓지 않아서 없고, 내 길과 깜짝 문제는 글로 보여 준다(blocks.ts). */
+const CODE_STAGES: readonly Level['stage'][] = ['seq', 'apple', 'fix', 'loop', 'draw', 'rule', 'card', 'turn', 'spin', 'until', 'sense'];
 export const hasCode = ({ stage }: Pick<Level, 'stage'>) => CODE_STAGES.includes(stage);
 
 /** 단계에서 배운 것을 코딩에서 부르는 이름. 상장을 받을 때 한 번 알려 준다. */
