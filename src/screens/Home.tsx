@@ -10,6 +10,7 @@ import { MouseIcon } from '@phosphor-icons/react/dist/icons/Mouse';
 import { MouseLeftClickIcon } from '@phosphor-icons/react/dist/icons/MouseLeftClick';
 import { PencilSimpleIcon } from '@phosphor-icons/react/dist/icons/PencilSimple';
 import { CalendarStarIcon } from '@phosphor-icons/react/dist/icons/CalendarStar';
+import { PaintBrushIcon } from '@phosphor-icons/react/dist/icons/PaintBrush';
 import { GiftIcon } from '@phosphor-icons/react/dist/icons/Gift';
 import { UsersIcon } from '@phosphor-icons/react/dist/icons/Users';
 import { ImageIcon } from '@phosphor-icons/react/dist/icons/Image';
@@ -33,7 +34,7 @@ import { diplomaCount, isLevelOpen, isMakeOpen, isStageDone, isStageOpen, nextUp
 import { WORLD_OF, type World } from '../core/world';
 import { shrinkPhoto } from '../photo';
 import { changePlayer } from '../rest';
-import { awardHref, hrefFor, learnHref, MAKE, PAIR, SURPRISE, TODAY } from '../route';
+import { awardHref, hrefFor, learnHref, MAKE, PAINT, PAIR, SURPRISE, TODAY } from '../route';
 
 const PRACTICE_ICON = { tap: HandTapIcon, drag: HandGrabbingIcon, hover: CursorIcon, click: MouseLeftClickIcon, keys: ArrowsOutCardinalIcon };
 const WIDE = window.matchMedia('(min-width: 600px)');
@@ -45,6 +46,7 @@ const ENTRY_X = -8;
 const PLAYS = [
   { id: 'today', name: '오늘 놀이', href: TODAY, Icon: CalendarStarIcon },
   { id: 'make', name: '내 길', href: MAKE, Icon: PencilSimpleIcon },
+  { id: 'paint', name: '색칠', href: PAINT, Icon: PaintBrushIcon },
   { id: 'surprise', name: '깜짝 문제', href: SURPRISE, Icon: GiftIcon },
   { id: 'pair', name: '둘이서', href: PAIR, Icon: UsersIcon },
 ];

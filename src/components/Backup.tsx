@@ -3,6 +3,7 @@ import { readBackup, writeBackup, type BackupFile } from '../core/backup';
 import { kidName, kidsStore, useKids } from '../core/kids';
 import { progressStore, useProgress } from '../core/progress';
 import { dayKey } from '../core/stamps';
+import { download } from '../download';
 
 /** 어른 화면의 기록 옮기기. 서버가 없어서 파일로 주고받는다. */
 export function Backup() {
@@ -13,13 +14,7 @@ export function Backup() {
   const [message, setMessage] = useState('');
 
   function save() {
-    const url = URL.createObjectURL(new Blob([writeBackup(progress, kids)], { type: 'application/json' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `꼬마코딩-기록-${dayKey()}.json`;
-    link.click();
-    // 바로 지우면 내려받기를 시작하지 못하는 브라우저가 있다.
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    download(new Blob([writeBackup(progress, kids)], { type: 'application/json' }), `꼬마코딩-기록-${dayKey()}.json`);
     setFound(null);
     setMessage('파일을 저장했습니다. 다른 기기에서 이 파일을 불러오세요.');
   }

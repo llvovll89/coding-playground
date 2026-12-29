@@ -398,6 +398,42 @@ button.cell:active::before { filter: brightness(.94); }
 .tool { --face: #ece6f5; }
 .tool[aria-pressed='true'] { --face: var(--star); outline: 4px solid var(--ink); outline-offset: -1px; }
 .tool .obstacle, .tool-art { width: 38px; height: 38px; }
+/* ---------- 색칠 놀이 ---------- */
+.painted { --tile: var(--crayon); --tile-edge: color-mix(in oklab, var(--crayon), #000 24%); }
+.crayon-dot { display: block; border-radius: 46% 54% 52% 48% / 54% 46% 54% 46%; background: var(--crayon); box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ink); }
+.model-dot { position: relative; width: 34%; height: 34%; border-radius: 50%; background: var(--crayon); }
+.walker-crayon { position: absolute; right: 6%; bottom: 6%; width: 26%; height: 26%; }
+/* 카드 왼쪽 위에 단다. 횟수표는 아래에 있다. */
+.crayon-tag { position: absolute; left: -1px; top: -5px; width: 18px; height: 18px; }
+.crayons { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.crayon { display: grid; place-items: center; height: max(40px, var(--tap) - 20px); border-radius: 16px; background: #ece6f5; font-size: 28px; }
+.crayon .crayon-dot { width: 26px; height: 26px; }
+.crayon[aria-pressed='true'] { background: #fff; outline: 4px solid var(--ink); outline-offset: -1px; }
+.crayon:disabled { opacity: .45; }
+.pictures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.pictures button { padding: 5px; border-radius: 12px; background: #e3d6b4; }
+.album .big-button { padding: 0 12px; font-size: 21px; }
+.album-part { font-size: 19px; font-weight: 800; }
+.pictures button[aria-pressed='true'] { outline: 4px solid var(--go-edge); }
+.top-bar .round-button:disabled { opacity: .4; }
+/* 크레용 줄이 하나 더 있어서, 짧은 화면에서는 종이가 너무 작아지지 않게 줄마다 조금씩 줄인다. */
+@media (max-height: 700px) and (orientation: portrait) {
+  .desk:has(.crayons) { gap: 8px; }
+  .desk:has(.crayons) .say { min-height: 60px; }
+  .desk:has(.crayons) :is(.card, .slot) { height: 56px; }
+  .desk:has(.crayons) .worm-head { width: 48px; height: 48px; }
+  .desk:has(.crayons) .segment .card { padding-top: 6px; }
+  .desk:has(.crayons) .segment .card-arrow { width: 22px; height: 22px; }
+  .desk:has(.crayons) .times { bottom: 4px; padding: 2px 5px; font-size: 12px; }
+}
+@media (max-height: 320px) {
+  .desk:has(.crayons) { gap: 6px; padding: 5px 8px 9px; }
+  .desk:has(.crayons) .say { min-height: 44px; }
+  .desk:has(.crayons) :is(.card, .slot) { height: 42px; }
+  .desk:has(.crayons) .worm-head { width: 34px; height: 34px; }
+  .desk:has(.crayons) .segment .card-arrow { width: 18px; height: 18px; }
+}
+
 /* 놓은 카드를 글로 쓴 블록. 왼쪽 띠가 어디까지 안에 드는지 보여 준다. */
 .blocks-button { flex: none; padding: 0 12px; font-size: 19px; --face: #ece6f5; }
 .blocks-button svg { font-size: 24px; }

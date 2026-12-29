@@ -35,7 +35,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 // 화면이나 갈래 이름을 주면 그것만 본다: npm run check:screens -- phone laptop offline
 const wanted = process.argv.slice(2);
 const views = VIEWS.filter((view, _, all) => !all.some(({ name }) => wanted.includes(name)) || wanted.includes(view.name));
-const PARTS = { lessons: '그림 설명', rules: '만약에·깜짝·모자', advanced: '반복·만들기', cards: '내 카드·놀이·어른 화면', reading: '맞혀 보기·사과·도장', basic: '기본', together: '그리기·둘이서·상장', daily: '한 칸씩·오늘의 놀이·옮기기', graduate: '졸업', rest: '쉬는 시간·소식', kids: '함께 쓰는 아이', offline: '오프라인', oldDevice: '옛 기기' };
+const PARTS = { lessons: '그림 설명', paint: '색칠 놀이', rules: '만약에·깜짝·모자', advanced: '반복·만들기', cards: '내 카드·놀이·어른 화면', reading: '맞혀 보기·사과·도장', basic: '기본', together: '그리기·둘이서·상장', daily: '한 칸씩·오늘의 놀이·옮기기', graduate: '졸업', rest: '쉬는 시간·소식', kids: '함께 쓰는 아이', offline: '오프라인', oldDevice: '옛 기기' };
 // 오래 걸리는 갈래부터 늘어놓아야 마지막에 하나만 남아 기다리는 일이 없다. 오프라인은 화면 크기와 상관없어 한 번만 한다.
 const jobs = Object.keys(PARTS).filter((part, _, all) => !all.some(name => wanted.includes(name)) || wanted.includes(part)).flatMap(part => views.filter(view => part !== 'offline' || view === views[0]).map(view => ({ view, part })));
 
@@ -177,7 +177,7 @@ async function check({ name, width, height, touch }, part) {
   });
 
   /** 화면마다 여러 갈래를 따로 열어 동시에 돌린다. 저장소가 달라서 서로 영향을 주지 않는다. */
-  await { lessons, basic, advanced, rules, reading, cards, together, daily, graduate, rest, kids, offline, oldDevice }[part]().catch(async error => { error.stack += `\n실패한 때: ${await scene()}`; throw error; });
+  await { lessons, paint, basic, advanced, rules, reading, cards, together, daily, graduate, rest, kids, offline, oldDevice }[part]().catch(async error => { error.stack += `\n실패한 때: ${await scene()}`; throw error; });
   assert.deepEqual(errors, []);
   assert.deepEqual([...hard], [], '누르기 어려운 단추');
   await context.close();
@@ -233,6 +233,82 @@ async function check({ name, width, height, touch }, part) {
     // 지도의 책 단추: 다 보면 아직 안 푼 첫 문제로 간다
     await patchSaved({ done: ['seq-1', 'seq-2'] }); await page.goto(`${base}#/`); await mapReady('책 단추가 있는 홈');
     await press(page.getByRole('link', { name: '순서 그림 설명' })); await learn(); await page.getByRole('heading', { name: '순서 3' }).waitFor();
+  }
+
+  async function paint() {
+    await page.addInitScript(touch => { const key = 'kids-coding:progress-v1'; if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ input: touch ? 'touch' : 'mouse', name: '하늘', done: ['seq-1', 'seq-2', 'seq-3', 'seq-4', 'seq-5'] })); }, touch);
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('kids-coding:progress-v1')));
+    const cell = (r, c) => page.getByRole('button', { name: new RegExp(`^${r}째 줄 ${c}째 칸`) });
+    const row = r => page.locator('.painting > .cell').evaluateAll((cells, r) => cells.slice((r - 1) * 7, r * 7).map(el => el.getAttribute('aria-label').split(', ')[1]), r);
+    /** 다 그릴 때까지 기다린다. 끝난 직후의 누름은 버리므로 그만큼 더 기다린다. */
+    const go = async words => { await press(button('출발')); await says(words, 25_000); await page.waitForTimeout(650); };
+    const album = page.getByRole('dialog', { name: '내 그림책' });
+    /** 창을 여닫은 직후의 누름은 두 번 누른 것으로 보고 버린다. */
+    const calm = () => page.waitForTimeout(650);
+    const open = async () => { await press(button('그림책')); await album.waitFor(); await calm(); };
+
+    await page.goto(`${base}#/`); await mapReady('색칠 단추가 있는 홈'); await fits('색칠 단추가 있는 홈'); await shot('90-paint-home');
+    await press(page.getByRole('link', { name: '색칠', exact: true })); await page.getByRole('heading', { name: '색칠 놀이' }).waitFor();
+    await fits('색칠 놀이', true); await shot('91-paint');
+    // 크레용을 바꾸며 놓고, 거듭 출발하면 무늬가 이어진다
+    await press(button('빨강')); await card('오른쪽'); await press(button('파랑')); await card('오른쪽');
+    await go('이어서 그려'); await go('이어서 그려'); assert.deepEqual(await row(5), ['빨강', '파랑', '빨강', '파랑', '빈칸', '빈칸', '빈칸']);
+    await press(button('되돌리기')); assert.deepEqual((await row(5)).slice(0, 4), ['빨강', '파랑', '빈칸', '빈칸']);
+    // 칸이 꽉 차도 카드와 횟수가 보인다
+    await press(button('모두 빼기')); assert.equal(await page.locator('.program .card').count(), 0);
+    for (const [color, name] of [['초록', '위'], ['노랑', '오른쪽'], ['보라', '아래'], ['검정', '오른쪽'], ['빨강', '위'], ['지우개', '왼쪽']]) { await press(button(color)); await card(name); }
+    await press(button('또!')); await card('위'); await says('꽉 찼어'); await fits('카드가 꽉 찬 색칠', true); await shot('92-paint-full');
+    await press(page.getByRole('button', { name: '1번째 초록 위 1번' })); await press(button('파랑')); await press(button('또!')); await page.getByRole('button', { name: '1번째 파랑 위 2번' }).waitFor();
+    // 가는 중에 멈추면 거기까지 남는다
+    await press(cell(3, 1)); await says('여기서부터'); await press(button('출발')); await page.locator('.program .active').waitFor(); await press(button('멈춤')); await page.waitForTimeout(650);
+    assert.equal((await row(3))[0], '파랑'); await fits('멈춘 색칠', true);
+    // 떠났다 와도 그리던 종이가 남는다
+    const before = await row(5); await page.goto(`${base}#/`); await mapReady('색칠하다 온 홈'); await page.goto(`${base}#/paint`); await page.reload(); await cell(5, 1).waitFor(); assert.deepEqual(await row(5), before);
+
+    // 그림책에 넣고, 본보기를 따라 그린다
+    await button('그림책').dblclick(); await calm(); assert.ok(await album.isVisible(), '두 번 눌러서 그림책이 바로 닫힘'); await fits('빈 그림책'); await press(button('이 그림 넣기')); await says('그림책에 넣었어'); await calm(); assert.equal((await saved()).pictures.length, 1);
+    await open(); assert.ok(await button('넣었어!').isDisabled()); await fits('그림책'); await shot('93-album');
+    await press(button('무지개 따라 그리기')); await says('점이 있는'); await calm(); assert.equal(await page.locator('.model-dot').count(), 35); await fits('본보기', true); await shot('94-model');
+    for (const [i, color] of ['빨강', '노랑', '초록', '파랑', '보라'].entries()) {
+      if (i) await press(button('모두 빼기'));
+      await press(cell(i + 1, 1)); await press(button(color)); await card('오른쪽'); for (let n = 1; n < 5; n++) await press(button('또!')); await card('오른쪽'); await press(button('또!'));
+      await go(i < 4 ? '종이 끝' : '무지개를 그렸어');
+    }
+    await fits('다 그린 본보기', true); await shot('95-rainbow');
+    await open(); await press(button('이 그림 넣기')); await says('그림책에 넣었어'); await calm(); assert.equal((await saved()).pictures.length, 2);
+    // 넣어 둔 그림을 꺼내 이어서 그리고, 되돌리면 앞의 종이로 돌아간다
+    await open(); await press(button('새 종이')); await says('새 종이야'); await calm(); assert.deepEqual(await row(1), Array(7).fill('빈칸'));
+    await open(); await press(button('내 그림 2')); await says('이어서'); await calm(); assert.equal((await row(1))[6], '빨강');
+    await press(button('되돌리기')); assert.deepEqual(await row(1), Array(7).fill('빈칸'));
+    // 저장할 자리가 없으면 넣은 척하지 않는다
+    await press(cell(1, 1)); await press(button('검정')); await card('아래'); await go('이어서 그려'); const wasKept = (await saved()).pictures.length;
+    await page.evaluate(() => { window.setItemWas = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new Error('가득 참'); }; });
+    await open(); await press(button('이 그림 넣기')); await says('자리가 없어'); await calm(); await page.evaluate(() => { Storage.prototype.setItem = window.setItemWas; }); assert.equal((await saved()).pictures.length, wasKept);
+    // 그리는 도중에 떠나도 거기까지 남는다
+    await press(button('모두 빼기')); await press(cell(2, 1)); await card('오른쪽'); for (let n = 1; n < 5; n++) await press(button('또!'));
+    await press(button('출발')); await page.locator('.painting > .cell[aria-label^="2째 줄 2째 칸, 검정"]').waitFor(); await page.goto(`${base}#/`); await page.locator('.map .here').waitFor(); await page.goto(`${base}#/paint`); await cell(2, 1).waitFor();
+    assert.deepEqual((await row(2)).slice(0, 2), ['검정', '검정'], '그리다 떠나면 사라짐');
+    // 쉬는 시간이 끼어도 잘못 바꾼 종이를 되돌릴 수 있다
+    const mine = await row(2); await page.evaluate(() => { const now = Date.now; let jump = 0; Date.now = () => now() + jump; for (let i = 0; i < 17; i++) { jump += 60_000; window.dispatchEvent(new Event('pointerdown')); } });
+    await open(); await press(button('새 종이')); await page.getByRole('heading', { name: '쉬는 시간' }).waitFor(); await page.evaluate(() => { const now = Date.now; Date.now = () => now() + 25_000; });
+    await calm(); await press(page.getByRole('button', { name: /다 쉬었어/ })); await cell(2, 1).waitFor(); assert.deepEqual(await row(2), Array(7).fill('빈칸')); await calm(); await press(button('되돌리기')); assert.deepEqual(await row(2), mine, '쉬고 나니 되돌릴 수 없음');
+    // 다른 탭에서 아이가 바뀌면 그 아이의 종이로 바뀌고, 앞 아이의 그림이 덮어쓰지 않는다
+    await patchSaved({ name: '바다', paper: { cells: 'g'.repeat(35), model: null } }); await page.getByRole('button', { name: '1째 줄 1째 칸, 초록' }).waitFor(); await page.goto(`${base}#/`); await page.locator('.map .here').waitFor(); assert.equal((await saved()).paper.cells, 'g'.repeat(35)); await page.goto(`${base}#/paint`); await cell(1, 1).waitFor();
+    // 멈춘 뒤에 Enter를 누르면 카드가 지워지지 않고 다시 출발한다
+    if (!touch) {
+      await press(button('빨강')); await card('위'); await press(button('또!')); await press(button('출발')); await page.locator('.program .active').waitFor(); await press(button('멈춤')); await calm();
+      await page.keyboard.press('Enter'); await page.locator('.desk .stop-button').waitFor(); assert.equal(await page.locator('.program .card').count(), 1, '멈춘 뒤의 Enter가 카드를 지움'); await says('이어서 그려|종이 끝'); await calm(); await press(button('모두 빼기'));
+    }
+    // 화살표 키와 Enter
+    if (!touch) { await page.keyboard.press('ArrowUp'); await page.waitForTimeout(650); await page.evaluate(() => document.activeElement.blur()); await page.keyboard.press('Enter'); await says('이어서 그려'); }
+
+    // 어른 화면: 고른 그림만 사진으로 나간다
+    await page.goto(`${base}#/grownup`); await page.getByRole('heading', { name: '색칠한 그림 보내기' }).waitFor(); await fits('그림이 있는 어른 화면');
+    await page.getByRole('heading', { name: '색칠한 그림 보내기' }).evaluate(el => { el.scrollIntoView(); }); await shot('96-send-pictures');
+    await page.evaluate(() => { navigator.canShare = () => true; navigator.share = async data => { window.shared = { keys: Object.keys(data), size: (await createImageBitmap(data.files[0])).width, type: data.files[0].type }; }; });
+    await press(button('그림 1')); assert.equal(await button('그림 1').getAttribute('aria-pressed'), 'true');
+    if (await button('그림 보내기').count()) { await press(button('그림 보내기')); await page.waitForFunction(() => window.shared); assert.deepEqual(await page.evaluate(() => window.shared), { keys: ['files'], size: 1170, type: 'image/png' }); }
+    const [file] = await Promise.all([page.waitForEvent('download'), press(button('사진으로 저장'))]); assert.equal(file.suggestedFilename(), '꼬마코딩-그림.png'); await page.getByText('사진으로 저장했습니다').waitFor();
   }
 
   async function basic() {

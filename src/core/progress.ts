@@ -7,6 +7,7 @@ import { LEVELS, levelsOf, STAGES, stageOf, type Level, type Stage } from './lev
 import { makePlan, readPlan, type DailyPlan } from './daily';
 import { addSolved, dayKey, isDay, readStamps, type Stamps } from './stamps';
 import { addLog, readLog, type DayLog } from './log';
+import { isPicture, MAX_PICTURES, NEW_PAPER, readPaper, type Paper } from './picture';
 import { isRestAfter } from './rest';
 import { PRACTICES, practicesFor, type InputKind } from './practice';
 
@@ -27,6 +28,10 @@ export interface Progress extends Stamps {
   photo: string | null;
   /** 직접 만들고 풀어 본 길. 새것이 앞에 온다. */
   maps: readonly string[];
+  /** 그림책에 넣은 색칠 그림. 새것이 앞에 온다. */
+  pictures: readonly string[];
+  /** 그리던 종이. */
+  paper: Paper;
   /** 지금까지 푼 깜짝 문제의 수. */
   surprises: number;
   hat: HatId;
@@ -53,7 +58,7 @@ export interface Progress extends Stamps {
 export type AwardId = Stage | 'all';
 export const NAME_MAX = 10;
 
-export const EMPTY: Progress = { input: null, done: [], unlockAll: false, muted: false, noRead: false, slow: false, restAfter: 15, photo: null, maps: [], surprises: 0, hat: 'sprout', color: 'pink', fails: {}, name: '', lessons: [], awards: {}, graduated: 0, total: LEVELS.length, log: [], plan: null, day: '', solved: 0, stamps: [] };
+export const EMPTY: Progress = { input: null, done: [], unlockAll: false, muted: false, noRead: false, slow: false, restAfter: 15, photo: null, maps: [], pictures: [], paper: NEW_PAPER, surprises: 0, hat: 'sprout', color: 'pink', fails: {}, name: '', lessons: [], awards: {}, graduated: 0, total: LEVELS.length, log: [], plan: null, day: '', solved: 0, stamps: [] };
 export const PROGRESS_KEY = storageKey('progress-v1');
 /** 순서 별을 이만큼 모으면 길을 만들고 깜짝 문제를 풀 수 있다. */
 export const MAKE_OPENS_AFTER = 5;
@@ -87,6 +92,8 @@ export function parseProgress(raw: string | null): Progress {
     restAfter: isRestAfter(v.restAfter) ? v.restAfter : EMPTY.restAfter,
     photo: typeof v.photo === 'string' && v.photo.startsWith('data:image/') ? v.photo : null,
     maps: Array.isArray(v.maps) ? [...new Set(v.maps.filter((id): id is string => typeof id === 'string' && !!customLevel(id)))].slice(0, MAX_MAPS) : [],
+    pictures: Array.isArray(v.pictures) ? [...new Set(v.pictures.filter(isPicture))].slice(0, MAX_PICTURES) : [],
+    paper: readPaper(v.paper),
     surprises: Number.isSafeInteger(v.surprises) && (v.surprises as number) > 0 ? (v.surprises as number) : 0,
     hat: isHat(v.hat) ? v.hat : 'sprout',
     color: isColor(v.color) ? v.color : 'pink',
@@ -152,6 +159,8 @@ export const STUCK = 3;
 export const stuckLevels = ({ fails }: Progress) => LEVELS.filter(level => (fails[level.id] ?? 0) >= STUCK).sort((a, b) => fails[b.id] - fails[a.id]);
 
 let current: Progress | null = null;
+/** 다른 탭에서 노는 아이나 그리던 종이를 바꾼 횟수. 열려 있던 색칠 놀이가 남의 종이에 덮어쓰지 않도록 새로 시작시킨다. */
+let swaps = 0;
 const listeners = new Set<() => void>();
 
 export const progressStore = {
@@ -159,6 +168,7 @@ export const progressStore = {
     if (!current) current = parseProgress(safeGetItem(PROGRESS_KEY));
     return current;
   },
+  swaps: () => swaps,
   /** 저장에 실패하면 false. 화면에는 바로 반영한다. */
   set(patch: Partial<Progress>): boolean {
     current = { ...progressStore.get(), ...patch };
@@ -202,6 +212,13 @@ export const progressStore = {
     const { maps } = progressStore.get();
     if (!maps.includes(id)) progressStore.set({ maps: [id, ...maps].slice(0, MAX_MAPS) });
   },
+  /** 그림책에 넣는다. 저장하지 못하면 넣지 않고 false. */
+  keepPicture(cells: string): boolean {
+    const { pictures } = progressStore.get();
+    if (pictures.includes(cells) || progressStore.set({ pictures: [cells, ...pictures].slice(0, MAX_PICTURES) })) return true;
+    progressStore.set({ pictures });
+    return false;
+  },
   subscribe(listener: () => void) {
     listeners.add(listener);
     return () => { listeners.delete(listener); };
@@ -211,7 +228,9 @@ export const progressStore = {
 // 다른 탭에서 모은 별을 옛 기록으로 덮어쓰지 않도록 따라간다. key가 null이면 전체 지우기다.
 if (typeof window !== 'undefined') window.addEventListener('storage', event => {
   if (event.key !== PROGRESS_KEY && event.key !== null) return;
+  const before = progressStore.get();
   current = parseProgress(event.newValue);
+  if (before.name !== current.name || before.paper.cells !== current.paper.cells || before.paper.model !== current.paper.model) swaps++;
   for (const listener of [...listeners]) listener();
 });
 

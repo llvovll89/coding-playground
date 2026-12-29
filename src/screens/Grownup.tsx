@@ -3,8 +3,10 @@ import { Backup } from '../components/Backup';
 import { Kids } from '../components/Kids';
 import { News } from '../components/News';
 import { SendMaps } from '../components/SendMaps';
+import { SendPictures } from '../components/SendPictures';
 import { TopBar } from '../components/Chrome';
 import { levelName, levelsOf, STAGES, stageOf, type Level, type Stage } from '../core/levels';
+import { MAX_PICTURES } from '../core/picture';
 import { REST_CHOICES } from '../core/rest';
 import { DAILY_GOAL } from '../core/stamps';
 import { kidName, useKids } from '../core/kids';
@@ -36,6 +38,7 @@ const GUIDE = [
   { name: '깜짝 문제', what: `풀 때마다 새 길이 나오고 조금씩 멀어지며, 여섯 번째부터 사과도 나옵니다. 반복, 돌기, 빙글빙글, 끝까지, 길 찾기 단계를 다 풀면 그 카드를 쓰는 문제도 섞여 나옵니다. 순서 문제를 ${MAKE_OPENS_AFTER}개 풀면 열립니다.`, ask: '끝이 없으니 “도장 받을 때까지만 하자”처럼 미리 정하고 시작하세요.' },
   { name: '둘이서', what: `한 사람은 별, 한 사람은 사과가 되어 카드를 한 장씩 번갈아 놓습니다. 순서 문제를 ${MAKE_OPENS_AFTER}개 풀면 열립니다.`, ask: '“왜 그 카드를 놓았어?” 하고 서로 물어보세요. 어른이 가끔 틀려 주면 아이가 고치며 배웁니다.' },
   { name: '내 길 만들기', what: `직접 길을 그려 문제를 냅니다. 순서 문제를 ${MAKE_OPENS_AFTER}개 풀면 열리고, 스스로 풀어 낸 길만 저장됩니다. 길 찾기 단계를 다 풀면 “막히면” 카드로 푸는 길도 만들 수 있습니다.`, ask: '아이가 낸 문제를 어른이 풀어 주세요. 일부러 틀리고 고쳐 달라고 해도 좋습니다.' },
+  { name: '색칠 놀이', what: `크레용을 고르고 화살표 카드를 놓으면 지렁이가 지나간 칸에 색이 남습니다. 정답이 없어서 틀리는 일도 없습니다. 본보기를 골라 따라 그릴 수도 있고, 그림책에는 최근 그림 ${MAX_PICTURES}장까지 모입니다. 순서 문제를 ${MAKE_OPENS_AFTER}개 풀면 열립니다.`, ask: '“같은 카드로 또 출발하면 어떻게 될까?” 하고 물어보세요. 되풀이하면 무늬가 되는 것을 스스로 찾게 됩니다.' },
 ];
 
 export function Grownup() {
@@ -72,6 +75,7 @@ export function Grownup() {
       <Kids />
       <News />
       <SendMaps />
+      <SendPictures />
       <section>
         <h2>종이로 놀기</h2>
         <p>화면 없이 할 수 있는 활동지입니다. A4 한 장에 길과 오려 쓰는 카드가 들어 있고, 누를 때마다 새 길을 뽑을 수 있습니다.</p>
@@ -86,12 +90,12 @@ export function Grownup() {
       </section>
       <section>
         <h2>기록</h2>
-        <p>별, 도장, 논 시간, 이름, 사진, 만든 길은 이 기기의 브라우저에만 저장되고 밖으로 보내지 않습니다.</p>
+        <p>별, 도장, 논 시간, 이름, 사진, 만든 길, 색칠한 그림은 이 기기의 브라우저에만 저장되고 밖으로 보내지 않습니다.</p>
         {kids.length > 0 && <p>파일에는 모든 아이의 기록이 들어가고, “기록 지우기”는 지금 노는 아이({kidName(progress)})의 기록만 지웁니다.</p>}
         <Backup />
         {asking ? (
           <div className="flex flex-wrap items-center gap-2">
-            <p className="basis-full">모은 별과 모자, 도장, 논 시간, 상장과 이름, 사진, 만든 길, 설정이 모두 지워집니다. 되돌릴 수 없습니다.</p>
+            <p className="basis-full">모은 별과 모자, 도장, 논 시간, 상장과 이름, 사진, 만든 길, 색칠한 그림, 설정이 모두 지워집니다. 되돌릴 수 없습니다.</p>
             <button type="button" className="plain-button danger" onClick={() => { progressStore.set(EMPTY); setAsking(false); }}>모두 지우기</button>
             <button type="button" className="plain-button" onClick={() => setAsking(false)}>그대로 두기</button>
           </div>

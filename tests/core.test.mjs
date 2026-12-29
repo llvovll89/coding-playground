@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { loadBundle } from './bundle.mjs';
 
 const m = await loadBundle(`
-  export * from './src/core/engine'; export * from './src/core/hint'; export * from './src/core/levels';
+  export * from './src/core/engine'; export * from './src/core/picture'; export * from './src/core/hint'; export * from './src/core/levels';
   export * from './src/core/puzzle'; export * from './src/core/progress'; export * from './src/core/kids'; export * from './src/core/practice'; export * from './src/core/map'; export * from './src/core/repeat'; export * from './src/core/custom'; export * from './src/core/rules'; export * from './src/core/hats'; export * from './src/core/stamps'; export * from './src/core/guess'; export * from './src/core/mine'; export * from './src/core/daily'; export * from './src/core/backup'; export * from './src/core/turns'; export * from './src/core/blocks'; export * from './src/core/colors'; export * from './src/core/rest'; export * from './src/core/log'; export * from './src/core/news'; export * from './src/core/lessons'; export * from './src/core/surprise'; export * from './src/core/pace';
 `);
 const { LEVELS, DIRS } = m;
@@ -974,4 +974,66 @@ test('카드를 글로 쓴 것을 그대로 따라 하면 별에 닿는다', () 
   assert.deepEqual(m.toBlocks(m.getLevel('loop-2'), { program: ['down', 'right'], times: [3, 1], loops: 1 })[0].inside.map(block => block.text), ['3번 되풀이하기', '오른쪽으로 한 칸 가기']);
   // 틀린 카드는 틀린 대로 쓴다
   assert.ok(!runBlocks(m.getLevel('sense-1'), m.toBlocks(m.getLevel('sense-1'), { program: ['go', 'ifL'], times: [1, 1], loops: 1 })));
+});
+
+test('색칠 놀이: 서 있는 칸을 칠하고 가고, 종이 끝에서는 칠하고 멈춘다', () => {
+  const paint = (...actions) => actions.reduce(m.pictureReducer, m.initPicture(m.NEW_PAPER));
+  const run = state => { let next = m.pictureReducer(state, { type: 'go' }); for (let i = 0; next.run; i++) { assert.ok(i < 40, '그리기가 끝나야 한다'); next = m.pictureReducer(next, { type: 'tick' }); } return next; };
+  const row = (state, r) => state.cells.slice(r * m.PAPER_COLS, (r + 1) * m.PAPER_COLS);
+  const crayon = id => ({ type: 'crayon', crayon: id }), go = dir => ({ type: 'card', dir });
+
+  // 빨강, 파랑을 번갈아 놓고 거듭 출발하면 줄무늬가 이어진다
+  let state = run(paint(crayon('red'), go('right'), crayon('blue'), go('right')));
+  assert.equal(row(state, 4), 'rb.....'); assert.deepEqual(state.at, { r: 4, c: 2 });
+  state = run(run(state)); assert.equal(row(state, 4), 'rbrbrb.');
+  // 마지막 칸은 칠하고 부딪힌다. 거기서 끝난다
+  state = run(state); assert.equal(row(state, 4), 'rbrbrbr'); assert.deepEqual(state.at, { r: 4, c: 6 }); assert.match(state.say, /종이 끝/);
+  // 되돌리면 그림과 지렁이가 함께 돌아간다
+  state = m.pictureReducer(state, { type: 'undo' }); assert.equal(row(state, 4), 'rbrbrb.'); assert.deepEqual(state.at, { r: 4, c: 6 });
+  // 지우개는 빈칸으로 돌린다
+  state = run([{ type: 'place', at: { r: 4, c: 0 } }, { type: 'remove' }, crayon('eraser'), go('right'), { type: 'again' }].reduce(m.pictureReducer, state));
+  assert.equal(row(state, 4), '..rbrb.');
+});
+
+test('색칠 놀이: 카드의 색과 횟수를 고치고, 다 그린 뒤에는 한 번에 비운다', () => {
+  const step = (state, ...actions) => actions.reduce(m.pictureReducer, state);
+  let state = step(m.initPicture(m.NEW_PAPER), { type: 'go' }); assert.equal(state.run, null); assert.match(state.say, /카드를 먼저/);
+  assert.match(step(state, { type: 'card', dir: 'up' }).say, /출발해도 좋아/); // 시킨 대로 했으면 그 말을 거둔다
+  assert.match(step(state, { type: 'card', dir: 'up' }, { type: 'remove' }).say, /색을 고르고/);
+  state = step(state, { type: 'card', dir: 'up' }, { type: 'again' }, { type: 'card', dir: 'right' });
+  // 카드를 고르면 크레용은 그 카드의 색을, 화살표는 방향을, 또!는 횟수를 바꾼다
+  state = step(state, { type: 'slot', index: 0 }, { type: 'crayon', crayon: 'green' }, { type: 'again' });
+  assert.deepEqual([state.crayons, state.times], [['green', 'red'], [3, 1]]);
+  state = step(state, { type: 'card', dir: 'down' }); assert.deepEqual([state.program, state.selected], [['down', 'right'], null]);
+  for (let i = 0; i < 9; i++) state = step(state, { type: 'card', dir: 'up' });
+  assert.equal(state.program.length, m.MAX_SLOTS); assert.match(state.say, /꽉 찼어/);
+  // 첫걸음 전의 멈춤은 버리고, 그 뒤에는 거기까지 그린 것이 남는다
+  state = step(state, { type: 'place', at: { r: 0, c: 0 } }, { type: 'go' }, { type: 'stop' }); assert.ok(state.run);
+  state = step(state, { type: 'tick' }, { type: 'stop' }); assert.equal(state.run, null); assert.equal(state.cells[0], 'g'); assert.equal(state.cells[7], '.');
+  assert.deepEqual(step(state, { type: 'remove' }).program, []); // 그린 뒤의 빼기는 모두
+  assert.equal(step(state, { type: 'crayon', crayon: 'red' }, { type: 'card', dir: 'up' }, { type: 'slot', index: 1 }, { type: 'remove' }).program.length, m.MAX_SLOTS - 1); // 카드를 골랐으면 그것만
+});
+
+test('색칠 놀이: 본보기는 모두 그릴 수 있고, 점 밖은 마음대로 칠해도 된다', () => {
+  for (const { id, cells, cheer } of m.MODELS) {
+    assert.ok(m.isPicture(cells), id);
+    let state = m.pictureReducer(m.initPicture(m.NEW_PAPER), { type: 'model', id });
+    const spots = [...cells].flatMap((letter, i) => (letter === '.' ? [] : [i]));
+    for (const i of spots) {
+      assert.equal(state.model, id, `${id}: 다 그리기 전에 끝남`);
+      const at = { r: Math.floor(i / m.PAPER_COLS), c: i % m.PAPER_COLS };
+      for (const action of [{ type: 'remove' }, { type: 'crayon', crayon: m.CRAYONS.find(c => c.letter === cells[i]).id }, { type: 'card', dir: 'up' }, { type: 'place', at }, { type: 'go' }, { type: 'tick' }, { type: 'tick' }]) state = m.pictureReducer(state, action);
+    }
+    assert.equal(state.model, null, id); assert.ok(state.cheer, id); assert.ok(state.say.startsWith(cheer), id);
+  }
+});
+
+test('색칠한 그림과 그리던 종이는 저장되고, 깨진 것은 버린다', () => {
+  const heart = m.MODELS[0].cells;
+  const saved = m.parseProgress(JSON.stringify({ ...m.EMPTY, pictures: [heart, heart, 'x', 3, `${heart}r`], paper: { cells: heart, model: 'house' } }));
+  assert.deepEqual(saved.pictures, [heart]); assert.deepEqual(saved.paper, { cells: heart, model: 'house' });
+  for (const paper of [undefined, null, 'x', { cells: 'zz' }]) assert.deepEqual(m.parseProgress(JSON.stringify({ paper })).paper, m.NEW_PAPER);
+  assert.equal(m.parseProgress(JSON.stringify({ paper: { cells: heart, model: 'nope' } })).paper.model, null);
+  assert.deepEqual(m.parseProgress('{}').pictures, []); // 2.3까지의 기록
+  assert.deepEqual(m.readBackup(m.writeBackup(saved)).progress.pictures, [heart]);
 });

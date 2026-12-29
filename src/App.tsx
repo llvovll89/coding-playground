@@ -11,6 +11,7 @@ import { Guess } from './screens/Guess';
 import { Home } from './screens/Home';
 import { Lesson } from './screens/Lesson';
 import { Make } from './screens/Make';
+import { Paint } from './screens/Paint';
 import { Paper } from './screens/Paper';
 import { Practice } from './screens/Practice';
 import { Rest } from './screens/Rest';
@@ -29,9 +30,10 @@ export default function App() {
 
   if (page === 'grownup') return <Grownup />;
   if (page === 'paper') return <Paper />;
-  // 상장은 막지 않는다. 깜짝 문제와 둘이서는 몇 번째인지 잃지 않도록 그 화면 안에서 쉰다.
-  if (resting && page !== 'award' && page !== 'surprise' && page !== 'pair') return <Rest />;
+  // 상장은 막지 않는다. 깜짝 문제와 둘이서는 몇 번째인지, 색칠 놀이는 되돌릴 그림을 잃지 않도록 그 화면 안에서 쉰다.
+  if (resting && page !== 'award' && page !== 'surprise' && page !== 'pair' && page !== 'paint') return <Rest />;
   if (page === 'make' && isMakeOpen(progress)) return <Make key={id} id={id} />;
+  if (page === 'paint' && isMakeOpen(progress)) return <Paint key={progressStore.swaps()} />;
   if (page === 'today' && isMakeOpen(progress)) return <Today />;
   if (page === 'surprise' && isMakeOpen(progress)) return <Surprise key="alone" />;
   if (page === 'pair' && isMakeOpen(progress)) return <Surprise key="pair" pair />;
