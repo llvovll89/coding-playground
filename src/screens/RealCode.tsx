@@ -10,6 +10,7 @@ import { Board } from '../components/Board';
 import { SayBar, TopBar } from '../components/Chrome';
 import { CodeLines } from '../components/CodeLines';
 import { Scene } from '../components/Scene';
+import { SpeedButton } from '../components/SpeedButton';
 import { changeLine, CODE_WORDS, codeEndWords, storyOf, toCode, type StoryPage } from '../core/code';
 import type { Level } from '../core/levels';
 import type { Plan } from '../core/repeat';
@@ -45,7 +46,7 @@ export function RealCode({ level, plan, world, onDone }: { level: Level; plan: P
       <TopBar title="진짜 코드"><button type="button" className="chip" disabled={running} onClick={() => { playSound('pop'); ignorePresses(); setState({ code, phase: 'edit', frame: 0 }); setStory(storyOf(code)); }}>이게 뭐야?</button></TopBar>
       <Board world={world} rows={level.rows} won={won} stuck={done && !won} {...board} />
       <section className="desk code-desk" onClickCapture={afterRun}>
-        <SayBar text={running ? CODE_WORDS.running : done ? codeEndWords(run) : code === first ? CODE_WORDS.first : CODE_WORDS.changed} />
+        <SayBar text={running ? CODE_WORDS.running : done ? codeEndWords(run) : code === first ? CODE_WORDS.first : CODE_WORDS.changed}>{running && <SpeedButton />}</SayBar>
         <CodeLines code={code} now={now} running={running} crashed={done && bumped} onChange={change} />
         <div className="flex gap-2" onKeyDown={event => { if (event.repeat && event.key === 'Enter') event.preventDefault(); }}>
           <button type="button" className="big-button remove-button" onClick={() => { playSound('pop'); ignorePresses(); onDone(); }}>돌아가기</button>

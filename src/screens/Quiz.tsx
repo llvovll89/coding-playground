@@ -13,6 +13,7 @@ import { SayBar, TopBar } from '../components/Chrome';
 import { CodeLines } from '../components/CodeLines';
 import { NewHat } from '../components/NewHat';
 import { Scene } from '../components/Scene';
+import { SpeedButton } from '../components/SpeedButton';
 import { FlowerShape } from '../components/Scenery';
 import { TodayDots } from '../components/Stamp';
 import { StarShape } from '../components/Stars';
@@ -105,7 +106,7 @@ export function QuizPlay({ quiz }: { quiz: Quiz }) {
         {...(quiz.kind === 'guess' && { star, onPick: at => { if (running || won) return; playSound('pop'); dispatch({ type: 'star', at }); } })}
       />
       <section className="desk code-desk" onClickCapture={afterRun}>
-        <SayBar text={say} />
+        <SayBar text={say}>{running && <SpeedButton />}</SayBar>
         <CodeLines
           code={code} now={now} running={running} crashed={missed && bumped} blank={blankLine(state)} filled={picked === null || quiz.kind !== 'fill' ? null : quiz.line} hinted={hint.line}
           onChange={quiz.kind === 'fix' && !won ? line => { playSound('tap'); dispatch({ type: 'change', line }); } : undefined}

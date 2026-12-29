@@ -745,13 +745,24 @@ test('오늘의 놀이는 고른 것을 풀 때만 채워지고, 깨진 값은 �
   for (const bad of [null, 'x', { day: 'x', items: ['new'] }, { day: '2026-02-01', items: ['nope'] }, { day: '2026-02-01', items: [] }]) assert.equal(m.readPlan(bad), null);
 });
 
+test('빠르기: 걸음만 빨라지고, 첫걸음과 배우는 화면은 그대로다', () => {
+  assert.deepEqual([1, 2, 3, .5].map(m.nextSpeed), [2, 3, 1, 1]);
+  assert.deepEqual([.5, 1, 2].map(speed => m.pace(m.STEP_MS, speed)), [1300, 650, 325]);
+  assert.deepEqual([.5, 1, 2, 3].map(m.firstPace), [900, 450, 450, 450]);
+  assert.deepEqual([.5, 3].map(speed => m.calmPace(m.STEP_MS, speed)), [1300, 650]);
+  // 빠르게 해도 느려지는 걸음은 없고, 너무 짧아 안 보이는 걸음도 없다
+  for (const ms of [m.STEP_MS, m.LOOP_STEP_MS, m.PASS_MS, m.untilStep({ card: 0, nth: 1, loop: 9, passed: true })]) for (const speed of [2, 3]) assert.ok(m.pace(ms, speed) <= ms && m.pace(ms, speed) >= Math.min(ms, 120));
+  // 옛 기록의 '천천히'는 이어지고, 모르는 값은 보통으로 읽는다
+  assert.deepEqual([{ slow: true }, { slow: false }, { slow: true, speed: 2 }, { speed: 9 }, { speed: '3' }, {}].map(old => m.parseProgress(JSON.stringify(old)).speed), [.5, 1, 2, 1, 1, 1]);
+});
+
 test('함께 쓰는 아이: 새 아이는 처음부터 시작하고, 깨지거나 겹친 기록은 버린다', () => {
-  const now = m.parseProgress(JSON.stringify({ input: 'touch', name: '하늘', done: ['seq-1'], muted: true, noRead: false, slow: true, restAfter: 10, unlockAll: true, hat: 'ribbon', stamps: ['2026-03-02'] }));
+  const now = m.parseProgress(JSON.stringify({ input: 'touch', name: '하늘', done: ['seq-1'], muted: true, noRead: false, speed: 3, restAfter: 10, unlockAll: true, hat: 'ribbon', stamps: ['2026-03-02'] }));
   const kid = m.newKid(now, '바다');
-  assert.deepEqual(kid, { ...m.EMPTY, name: '바다', input: 'touch', muted: true, slow: true, restAfter: 10 });
+  assert.deepEqual(kid, { ...m.EMPTY, name: '바다', input: 'touch', muted: true, speed: 3, restAfter: 10 });
   assert.deepEqual(m.parseProgress(JSON.stringify(kid)), kid);
   // 차례를 넘겨받으면 자기 기록에 지금 기기의 설정을 입는다. 모든 문제 열기는 자기 것 그대로다
-  assert.deepEqual(m.takeTurn(now, { ...kid, slow: false, restAfter: 0, unlockAll: false, input: 'mouse' }), { ...now, slow: false, restAfter: 0, input: 'mouse' });
+  assert.deepEqual(m.takeTurn(now, { ...kid, speed: 1, restAfter: 0, unlockAll: false, input: 'mouse' }), { ...now, speed: 1, restAfter: 0, input: 'mouse' });
   assert.deepEqual([' ', ' 하늘 ', '바다'].map(name => m.nameProblem(name, [now])), ['empty', 'taken', null]);
   // 바꾸는 도중에 꺼지면 지금 노는 아이가 나머지에도 남아 있다
   assert.deepEqual(m.parseKids(JSON.stringify([kid, now, 3, null, [], 'x']), now), [kid]);

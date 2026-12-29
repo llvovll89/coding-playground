@@ -37,13 +37,14 @@ export function TopBar({ title, stage, onHelp, children }: { title: string; /** 
 }
 
 /** 안내 말풍선. 바뀔 때마다 읽어 주고, 스피커를 누르면 다시 읽는다. */
-export function SayBar({ text, cards }: { text: string; /** 화살표 카드로 푸는 화면. 다른 화면의 '왼쪽 단추'나 '사과 위에서'까지 카드로 그리면 안 되고, 돌기는 왼쪽·오른쪽이 지렁이 기준이라 뺀다. */ cards?: boolean }) {
+export function SayBar({ text, cards, children }: { text: string; /** 화살표 카드로 푸는 화면. 다른 화면의 '왼쪽 단추'나 '사과 위에서'까지 카드로 그리면 안 되고, 돌기는 왼쪽·오른쪽이 지렁이 기준이라 뺀다. */ cards?: boolean; /** 말 옆에 두는 단추. */ children?: ReactNode }) {
   useAutoSpeak(text);
   const canSpeak = useCanSpeak();
   return (
     <div className="say">
       {canSpeak && <button type="button" className="round-button" aria-label="다시 읽어 주기" onClick={() => speak(text)}><SpeakerHighIcon weight="fill" /></button>}
       <p role="status">{cards ? <Words text={text} /> : text}</p>
+      {children}
     </div>
   );
 }

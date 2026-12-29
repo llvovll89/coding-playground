@@ -9,6 +9,7 @@ import { makePlan, readPlan, type DailyPlan } from './daily';
 import { addSolved, dayKey, isDay, readStamps, type Stamps } from './stamps';
 import { addLog, readLog, type DayLog } from './log';
 import { isPicture, MAX_PICTURES, NEW_PAPER, readPaper, type Paper } from './picture';
+import { isSpeed, type Speed } from './pace';
 import { isRestAfter } from './rest';
 import { QUIZ_OPENS_AFTER, QUIZZES, type Quiz, type QuizStage } from './quiz';
 import { PRACTICES, practicesFor, type InputKind } from './practice';
@@ -22,8 +23,8 @@ export interface Progress extends Stamps {
   muted: boolean;
   /** 안내를 저절로 읽어 주지 않는다. 스피커 버튼은 그대로 읽어 준다. */
   noRead: boolean;
-  /** 지렁이가 천천히 움직인다. */
-  slow: boolean;
+  /** 지렁이의 빠르기(배). */
+  speed: Speed;
   /** 이만큼(분) 놀면 쉬는 시간을 알린다. 0이면 알리지 않는다. */
   restAfter: number;
   /** 작게 줄인 사진(data URL). 이 기기에만 있다. */
@@ -64,7 +65,7 @@ export interface Progress extends Stamps {
 export type AwardId = Stage | 'all';
 export const NAME_MAX = 10;
 
-export const EMPTY: Progress = { input: null, done: [], unlockAll: false, muted: false, noRead: false, slow: false, restAfter: 15, photo: null, maps: [], pictures: [], paper: NEW_PAPER, surprises: 0, hat: 'sprout', color: 'pink', fails: {}, name: '', lessons: [], codeStory: [], quizzes: [], awards: {}, graduated: 0, total: LEVELS.length, log: [], plan: null, day: '', solved: 0, stamps: [] };
+export const EMPTY: Progress = { input: null, done: [], unlockAll: false, muted: false, noRead: false, speed: 1, restAfter: 15, photo: null, maps: [], pictures: [], paper: NEW_PAPER, surprises: 0, hat: 'sprout', color: 'pink', fails: {}, name: '', lessons: [], codeStory: [], quizzes: [], awards: {}, graduated: 0, total: LEVELS.length, log: [], plan: null, day: '', solved: 0, stamps: [] };
 export const PROGRESS_KEY = storageKey('progress-v1');
 /** 순서 별을 이만큼 모으면 길을 만들고 깜짝 문제를 풀 수 있다. */
 export const MAKE_OPENS_AFTER = 5;
@@ -94,7 +95,8 @@ export function parseProgress(raw: string | null): Progress {
     muted: v.muted === true,
     // 둘을 한 번에 끄던 옛 기록은 읽어 주기도 꺼진 채로 둔다.
     noRead: typeof v.noRead === 'boolean' ? v.noRead : v.muted === true,
-    slow: v.slow === true,
+    // '천천히 움직이기'만 있던 옛 기록은 0.5배로 읽는다.
+    speed: isSpeed(v.speed) ? v.speed : v.slow === true ? .5 : 1,
     restAfter: isRestAfter(v.restAfter) ? v.restAfter : EMPTY.restAfter,
     photo: typeof v.photo === 'string' && v.photo.startsWith('data:image/') ? v.photo : null,
     maps: Array.isArray(v.maps) ? [...new Set(v.maps.filter((id): id is string => typeof id === 'string' && !!customLevel(id)))].slice(0, MAX_MAPS) : [],

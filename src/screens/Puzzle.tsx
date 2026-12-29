@@ -22,9 +22,10 @@ import { ProgramRow } from '../components/ProgramRow';
 import { useWinWords } from '../today';
 import { StarShape } from '../components/Stars';
 import { ShowButton } from '../components/ShowButton';
+import { SpeedButton } from '../components/SpeedButton';
 import { StepButton } from '../components/StepButton';
 import { TodayDots } from '../components/Stamp';
-import { FIRST_STEP_MS, LOOP_STEP_MS, pace, STEP_MS, untilStep } from '../core/pace';
+import { calmPace, firstPace, LOOP_STEP_MS, pace, STEP_MS, untilStep } from '../core/pace';
 import { DIRS, lastFrame, startOf, type Turn, type Card, type Dir, type Program } from '../core/engine';
 import { hasCode } from '../core/code';
 import { SURPRISE_ITEM } from '../core/daily';
@@ -34,6 +35,7 @@ import { WORLD_OF, type World } from '../core/world';
 import { MAKE, useRoute } from '../route';
 import { facing, startAngle, turnCards } from '../core/turns';
 import { ignorePresses } from '../ignorePresses';
+import { useStep } from '../step';
 import { Lesson } from './Lesson';
 import { RealCode } from './RealCode';
 import { canShow, initPuzzle, puzzleReducer, TRY_AGAIN, YOUR_TURN } from '../core/puzzle';
@@ -52,7 +54,7 @@ export function Puzzle({ level, surprise }: { level: Level; surprise?: { number:
   const [coding, setCoding] = useState(false);
   const since = useGathered();
   const progress = useProgress();
-  const { slow } = progress;
+  const { speed } = progress;
   const winWords = useWinWords(surprise?.pair ? '둘이서 해냈어! 별을 먹었어!' : state.say);
   const world = surprise?.world ?? WORLD_OF[level.stage];
   const { today } = useRoute();
@@ -79,11 +81,9 @@ export function Puzzle({ level, surprise }: { level: Level; surprise?: { number:
 
   // 한 칸씩 볼 때는 누를 때만 간다. 마지막 걸음 뒤에는 저절로 결과를 알려 준다.
   const waiting = state.manual && run !== null && frame < lastFrame(run.result);
-  useEffect(() => {
-    if (!running || waiting) return;
-    const timer = setTimeout(() => dispatch({ type: 'tick' }), pace(frame === 0 ? FIRST_STEP_MS : until ? untilStep(run?.uses[frame - 1]) : fast ? LOOP_STEP_MS : STEP_MS, slow));
-    return () => clearTimeout(timer);
-  }, [running, frame, fast, until, run?.uses, waiting, slow]);
+  // 전구로 보여 줄 때는 보고 따라 하는 것이라 빨라지지 않는다.
+  const stepMs = until ? untilStep(run?.uses[frame - 1]) : fast ? LOOP_STEP_MS : STEP_MS;
+  useStep(running && !waiting, frame, frame === 0 ? firstPace(speed) : (state.demo ? calmPace : pace)(stepMs, speed), () => dispatch({ type: 'tick' }));
 
   /** 이 걸음에 쓴 카드. 내 카드는 펼친 방향, 돌기는 돌기 카드의 음을 낸다. */
   const passed = frame > 0 && !!run?.uses[frame - 1]?.passed;
@@ -154,7 +154,7 @@ export function Puzzle({ level, surprise }: { level: Level; surprise?: { number:
   if (coding) return <RealCode level={level} plan={state} world={world} onDone={() => setCoding(false)} />;
   const nextButton = surprise && !today ? <button type="button" className="big-button next-button" autoFocus onClick={surprise.onNext}>또 다른 길<ArrowFatRightIcon weight="fill" aria-hidden="true" /></button> : <NextButton id={level.id} />;
   return (
-    <Scene world={world}>
+    <Scene world={world} calm={!!state.demo}>
       <TopBar title={title} stage={level.stage === 'my' || level.stage === 'new' ? undefined : level.stage} onHelp={level.stage === 'my' || level.stage === 'new' || running || won ? undefined : () => setHelp(true)}>
         {canRedraw && <a href={`${MAKE}/${level.id}`} className="round-button" aria-label="길 고치기"><PencilSimpleIcon weight="fill" /></a>}
         {pair && !won && <span className="turns" role="img" aria-label={`${TEAMS[state.turn]} 차례`}><StarShape className={state.turn === 0 ? 'my-turn' : ''} /><Apple className={state.turn === 1 ? 'my-turn' : ''} /></span>}
@@ -168,7 +168,7 @@ export function Puzzle({ level, surprise }: { level: Level; surprise?: { number:
         look={angle !== undefined ? facing(angle) : running ? dirAt(step) : null} angle={angle} stuck={phase === 'failed'} bump={bumping && stopIndex !== null ? dirAt(stopIndex) : null} won={won}
       />
       <section className="desk" onClickCapture={afterSteps}>
-        <SayBar text={won ? winWords : pair && phase === 'edit' && [level.say, TRY_AGAIN, YOUR_TURN].includes(state.say) ? `${TEAMS[state.turn]} 차례야! 카드를 놓거나 출발!` : state.say} cards={!face} />
+        <SayBar text={won ? winWords : pair && phase === 'edit' && [level.say, TRY_AGAIN, YOUR_TURN].includes(state.say) ? `${TEAMS[state.turn]} 차례야! 카드를 놓거나 출발!` : state.say} cards={!face}>{running && !state.manual && !state.demo && <SpeedButton />}</SayBar>
         {mine?.kind === 'make' && (
           <ProgramRow
             className="fixed-row" label="지렁이가 갈 순서" inside={inside} disabled

@@ -9,12 +9,14 @@ import { NextButton, SayBar, TopBar } from '../components/Chrome';
 import { Scene } from '../components/Scene';
 import { NewHat } from '../components/NewHat';
 import { ProgramRow } from '../components/ProgramRow';
+import { SpeedButton } from '../components/SpeedButton';
 import { StepButton } from '../components/StepButton';
 import { TodayDots } from '../components/Stamp';
 import { guessReducer, initGuess } from '../core/guess';
 import { levelName, type Level } from '../core/levels';
-import { FIRST_STEP_MS, pace, STEP_MS } from '../core/pace';
+import { firstPace, pace, STEP_MS } from '../core/pace';
 import { progressStore, useProgress } from '../core/progress';
+import { useStep } from '../step';
 import { useWinWords } from '../today';
 import { WORLD_OF } from '../core/world';
 import { Lesson } from './Lesson';
@@ -24,7 +26,7 @@ export function Guess({ level }: { level: Level }) {
   const [{ path, star, phase, frame, manual, say }, dispatch] = useReducer(guessReducer, level, initGuess);
   const [help, setHelp] = useState(false);
   const program = level.given ?? [];
-  const { slow } = useProgress();
+  const { speed } = useProgress();
   const winWords = useWinWords(say);
   const running = phase === 'running';
   const won = phase === 'won';
@@ -35,10 +37,10 @@ export function Guess({ level }: { level: Level }) {
     if (!running) return;
     const card = level.given?.[frame - 1];
     if (card) playNote(card);
-    if (manual && frame < path.length - 1) return; // 누를 때만 간다. 마지막 칸에서는 결과를 알려 준다
-    const timer = setTimeout(() => dispatch({ type: 'tick' }), pace(frame === 0 ? FIRST_STEP_MS : STEP_MS, slow));
-    return () => clearTimeout(timer);
-  }, [running, frame, manual, path.length, slow, level.given]);
+  }, [running, frame, level.given]);
+  // 한 칸씩 볼 때는 누를 때만 간다. 마지막 칸에서는 결과를 알려 준다.
+  const waiting = manual && frame < path.length - 1;
+  useStep(running && !waiting, frame, frame === 0 ? firstPace(speed) : pace(STEP_MS, speed), () => dispatch({ type: 'tick' }));
 
   useEffect(() => {
     if (!won) return;
@@ -60,7 +62,7 @@ export function Guess({ level }: { level: Level }) {
         onPick={at => { if (running || won) return; playSound('pop'); dispatch({ type: 'star', at }); }}
       />
       <section className="desk" onClickCapture={afterSteps}>
-        <SayBar text={won ? winWords : say} cards />
+        <SayBar text={won ? winWords : say} cards>{running && !manual && <SpeedButton />}</SayBar>
         <ProgramRow
           plan={{ program, times: program.map(() => 1), loops: 1 }} slots={level.slots} selected={null} disabled
           active={running && frame > 0 ? { card: frame - 1, nth: 1, loop: 1 } : null} stopped={null} hinted={null}

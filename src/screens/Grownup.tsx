@@ -7,6 +7,7 @@ import { SendPictures } from '../components/SendPictures';
 import { TopBar } from '../components/Chrome';
 import { useSkyBar } from '../components/Scene';
 import { levelName, levelsOf, STAGES, stageOf, type Level, type Stage } from '../core/levels';
+import { SPEEDS, type Speed } from '../core/pace';
 import { MAX_PICTURES } from '../core/picture';
 import { QUIZ_OPENS_AFTER, QUIZZES } from '../core/quiz';
 import { REST_CHOICES } from '../core/rest';
@@ -70,7 +71,11 @@ export function Grownup() {
         <h2>설정</h2>
         <label className="setting"><input type="checkbox" checked={!progress.muted} onChange={event => progressStore.set({ muted: !event.target.checked })} />효과음</label>
         <label className="setting"><input type="checkbox" checked={!progress.noRead} onChange={event => progressStore.set({ noRead: !event.target.checked })} />안내를 저절로 읽어 주기</label>
-        <label className="setting"><input type="checkbox" checked={progress.slow} onChange={event => progressStore.set({ slow: event.target.checked })} />지렁이가 천천히 움직이기</label>
+        <label className="setting">지렁이 빠르기
+          <select value={progress.speed} onChange={event => progressStore.set({ speed: Number(event.target.value) as Speed })}>
+            {SPEEDS.map(speed => <option key={speed} value={speed}>{speed}배{speed === 1 ? ' (보통)' : speed < 1 ? ' (천천히)' : ''}</option>)}
+          </select>
+        </label>
         <label className="setting">쉬는 시간 알리기
           <select value={progress.restAfter} onChange={event => progressStore.set({ restAfter: Number(event.target.value) })}>
             {REST_CHOICES.map(minutes => <option key={minutes} value={minutes}>{minutes ? `${minutes}분마다` : '끄기'}</option>)}

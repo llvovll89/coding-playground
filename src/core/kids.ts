@@ -19,7 +19,7 @@ export function parseKids(raw: string | null, now: Progress): Progress[] {
 }
 
 /** 아이가 아니라 기기에 딸린 설정. 차례가 바뀌어도 그대로 따라간다. '모든 문제 열기'는 아이마다 다르다. */
-const deviceSettings = ({ input, muted, noRead, slow, restAfter }: Progress) => ({ input, muted, noRead, slow, restAfter });
+const deviceSettings = ({ input, muted, noRead, speed, restAfter }: Progress) => ({ input, muted, noRead, speed, restAfter });
 
 /** 새 아이는 처음부터 시작한다. 손가락인지 마우스인지와 소리 같은 기기 설정만 이어받는다. */
 export const newKid = (from: Progress, name: string): Progress => ({ ...EMPTY, name: name.slice(0, NAME_MAX), ...deviceSettings(from) });

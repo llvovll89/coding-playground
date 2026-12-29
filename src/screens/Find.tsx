@@ -6,7 +6,7 @@ import { SayBar, TopBar } from '../components/Chrome';
 import { Scene } from '../components/Scene';
 import { Thing } from '../components/Things';
 import { aroundOf, FINDS, type Find as FindPage } from '../core/finds';
-import { pace } from '../core/pace';
+import { calmPace } from '../core/pace';
 import { useProgress } from '../core/progress';
 import { ignorePresses } from '../ignorePresses';
 import { backTo, PLAYS } from '../route';
@@ -27,7 +27,7 @@ export function Find() {
 
 function Page({ find, index, onTurn }: { find: FindPage; index: number; onTurn: (to: number) => void }) {
   const [{ run, frame }, setAt] = useState<{ run: number | null; frame: number }>({ run: null, frame: 0 });
-  const { slow } = useProgress();
+  const { speed } = useProgress();
   const { steps = [], end } = run === null ? {} : find.runs[run];
   const moving = run !== null && frame < steps.length;
   const step = steps[Math.min(frame, steps.length - 1)];
@@ -36,9 +36,9 @@ function Page({ find, index, onTurn }: { find: FindPage; index: number; onTurn: 
   useEffect(() => {
     if (!moving) return;
     playSound('step');
-    const timer = setTimeout(() => setAt(at => ({ ...at, frame: frame + 1 })), pace(THING_MS, slow));
+    const timer = setTimeout(() => setAt(at => ({ ...at, frame: frame + 1 })), calmPace(THING_MS, speed));
     return () => clearTimeout(timer);
-  }, [moving, run, frame, slow]);
+  }, [moving, run, frame, speed]);
 
   const list = useRef<HTMLOListElement>(null);
   useEffect(() => { if (moving) list.current?.querySelector('.now')?.scrollIntoView({ block: 'nearest' }); }, [moving, frame]);

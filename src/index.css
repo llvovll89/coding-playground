@@ -123,6 +123,7 @@ h1:focus { outline: none; }
 .bulb { --face: var(--star); }
 .chip { min-height: 48px; padding: 0 16px; gap: 6px; border-radius: 24px; font-size: 17px; line-height: 1; }
 .chip svg { font-size: 22px; }
+.speed-button { flex: none; min-height: 44px; margin-left: auto; padding: 0 12px; }
 .plain-button { font-size: 17px; min-height: 52px; padding: 0 20px; border-radius: 16px; --face: #ece6f5; }
 .plain-button.danger { --face: var(--stop); color: #fff; }
 .big-button { min-height: var(--tap); padding: 0 18px; gap: 8px; border-radius: 22px; font-size: 27px; line-height: 1; white-space: nowrap; }
@@ -159,6 +160,8 @@ h1:focus { outline: none; }
 .stage-worm svg { position: absolute; right: -4px; top: -6px; width: 24px; height: 24px; }
 .stage-worm .asleep { filter: grayscale(.8) brightness(1.25); }
 .top-bar { display: flex; align-items: center; gap: 12px; padding: 0 12px; }
+/* 좁은 휴대폰에서 '사과 모으기 8'이 책 단추에 닿지 않게. */
+@media (max-width: 380px) { .top-bar { gap: 8px; } }
 /* 휴대폰을 세우면 화면 아래에 붙은 종이, 넓은 화면에서는 떠 있는 종이. */
 .desk { display: grid; gap: 14px; width: 100%; max-width: 640px; margin: 0 auto; border-radius: 30px 30px 0 0; padding: 12px 8px max(16px, env(safe-area-inset-bottom)); }
 .say { position: relative; display: flex; align-items: center; gap: 10px; min-height: calc(var(--tap) + 8px); padding: 4px 14px 4px 6px; border-radius: 24px; background: #fff0c2; }
@@ -235,16 +238,17 @@ button.cell:active::before { filter: brightness(.94); }
 .met { transform: translate(-50%, -50%) scale(.55); }
 .burrow { position: absolute; inset: 6%; }
 .on-board { pointer-events: none; position: absolute; left: 0; top: 0; width: var(--cell); height: var(--cell); transform: translate(calc(var(--c) * var(--cell)), calc(var(--r) * var(--cell))); }
-.walker { padding: calc(var(--cell) * .08); transition: transform .42s cubic-bezier(.3, .9, .4, 1); }
+/* 걸음이 빨라지면(--speed) 옮겨 가는 시간도 같이 줄어야 지렁이가 뒤처지지 않는다. */
+.walker { padding: calc(var(--cell) * .08); transition: transform calc(.42s / var(--speed, 1)) cubic-bezier(.3, .9, .4, 1); }
 .walker-body { width: 100%; height: 100%; }
 /* 돌기 문제에서 보는 쪽. 머리 둘레를 돌며 가리킨다. */
-.nose { position: absolute; inset: 0; z-index: 1; pointer-events: none; transition: transform .42s cubic-bezier(.3, .9, .4, 1); }
+.nose { position: absolute; inset: 0; z-index: 1; pointer-events: none; transition: transform calc(.42s / var(--speed, 1)) cubic-bezier(.3, .9, .4, 1); }
 .nose i { position: absolute; left: 28%; top: -23%; width: 44%; height: 32%; background: var(--ink); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .nose i::before { content: ''; position: absolute; inset: 24% 20% 12%; background: var(--star); clip-path: inherit; }
 .photo { border-radius: 50%; object-fit: cover; border: 4px solid var(--worm); background: #fff; }
 /* 카드 한 장이 남긴 몸통. 이 칸 가운데에서 다음 칸 가운데까지 뻗는다. */
 .trace-turn { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink); }
-.trace-turn i { position: absolute; left: 27%; bottom: 27%; width: 46%; height: 146%; border-radius: calc(var(--cell) * .23); background: var(--face); box-shadow: inset 0 0 0 calc(var(--cell) * .03) #2b1b3d33; animation: stretch .42s cubic-bezier(.3, .9, .4, 1); }
+.trace-turn i { position: absolute; left: 27%; bottom: 27%; width: 46%; height: 146%; border-radius: calc(var(--cell) * .23); background: var(--face); box-shadow: inset 0 0 0 calc(var(--cell) * .03) #2b1b3d33; animation: stretch calc(.42s / var(--speed, 1)) cubic-bezier(.3, .9, .4, 1); }
 .trace-turn svg { position: relative; width: 32%; height: 32%; }
 
 /* ---------- 그림 설명 ---------- */

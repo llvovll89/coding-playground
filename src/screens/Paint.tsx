@@ -15,11 +15,13 @@ import { Scene } from '../components/Scene';
 import { CommandCard } from '../components/CommandCard';
 import { MiniPicture } from '../components/MiniPicture';
 import { ProgramRow } from '../components/ProgramRow';
+import { SpeedButton } from '../components/SpeedButton';
 import { DIRS, MAX_SLOTS, same, type Dir } from '../core/engine';
-import { FIRST_STEP_MS, LOOP_STEP_MS, pace } from '../core/pace';
+import { firstPace, LOOP_STEP_MS, pace } from '../core/pace';
 import { BLANK, colorAt, crayonOf, CRAYONS, initPicture, MODELS, PAPER_COLS, PAPER_ROWS, pictureReducer, strokeNow, type Paper, type PictureAction } from '../core/picture';
 import { progressStore, useProgress } from '../core/progress';
 import { ignorePresses } from '../ignorePresses';
+import { useStep } from '../step';
 import { offerRest, useResting } from '../rest';
 import { Rest } from './Rest';
 
@@ -34,7 +36,7 @@ function savePaper({ cells, model }: Paper, mySwaps: number) {
 
 /** 정답 없이 카드로 그림을 그린다. 부르는 쪽에서 key={progressStore.swaps()}로, 다른 탭에서 아이가 바뀌면 새로 시작시킨다. */
 export function Paint() {
-  const { pictures, slow } = useProgress();
+  const { pictures, speed } = useProgress();
   const [state, dispatch] = useReducer(pictureReducer, progressStore.get().paper, initPicture);
   const { program, crayons, times, crayon, selected, run, drawn } = state;
   const running = run !== null;
@@ -50,11 +52,7 @@ export function Paint() {
   const album = useRef<HTMLDialogElement>(null);
   const resting = useResting();
 
-  useEffect(() => {
-    if (!running) return;
-    const timer = setTimeout(() => dispatch({ type: 'tick' }), pace(frame === 0 ? FIRST_STEP_MS : LOOP_STEP_MS, slow));
-    return () => clearTimeout(timer);
-  }, [running, frame, slow]);
+  useStep(running, frame, frame === 0 ? firstPace(speed) : pace(LOOP_STEP_MS, speed), () => dispatch({ type: 'tick' }));
 
   const bump = stroke?.bump ?? false;
   const dir = stroke ? program[stroke.use.card] : null;
@@ -163,7 +161,7 @@ export function Paint() {
         </div>
       </BoardFit>
       <section className="desk" onClickCapture={afterSteps}>
-        <SayBar text={state.say} cards />
+        <SayBar text={state.say} cards>{running && <SpeedButton />}</SayBar>
         <div className="crayons" role="group" aria-label="크레용 고르기">
           {CRAYONS.map(({ id, name, color }) => (
             <button key={id} type="button" className="crayon" aria-label={name} aria-pressed={(selected === null ? crayon : crayons[selected]) === id} disabled={running} style={inkStyle(color)} onClick={() => { playSound('tap'); dispatch({ type: 'crayon', crayon: id }); }}>

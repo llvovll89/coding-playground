@@ -9,7 +9,7 @@ import { ProgramRow } from '../components/ProgramRow';
 import { lastFrame, type Dir, type Program } from '../core/engine';
 import { LESSONS } from '../core/lessons';
 import { stageOf, type Stage } from '../core/levels';
-import { FIRST_STEP_MS, pace, PASS_MS, STEP_MS } from '../core/pace';
+import { calmPace, FIRST_STEP_MS, PASS_MS, STEP_MS } from '../core/pace';
 import { useProgress } from '../core/progress';
 import { execute } from '../core/puzzle';
 import { facing, startAngle } from '../core/turns';
@@ -24,7 +24,7 @@ const CALM = window.matchMedia('(prefers-reduced-motion: reduce)');
 export function Lesson({ stage, onDone }: { stage: Stage; onDone: () => void }) {
   const pages = LESSONS[stage];
   const [{ index, frame }, setAt] = useState({ index: 0, frame: 0 });
-  const { slow } = useProgress();
+  const { speed } = useProgress();
   const { say, level, plan, hideStar } = pages[index];
   const { result, uses } = execute({ level, ...plan });
   const { path, end } = result;
@@ -33,9 +33,9 @@ export function Lesson({ stage, onDone }: { stage: Stage; onDone: () => void }) 
 
   useEffect(() => {
     if (frame === last && CALM.matches) return;
-    const timer = setTimeout(() => setAt(at => ({ ...at, frame: frame === last ? 0 : frame + 1 })), pace(frame === last ? HOLD_MS : frame === 0 ? FIRST_STEP_MS * 2 : passed ? PASS_MS : STEP_MS, slow));
+    const timer = setTimeout(() => setAt(at => ({ ...at, frame: frame === last ? 0 : frame + 1 })), calmPace(frame === last ? HOLD_MS : frame === 0 ? FIRST_STEP_MS * 2 : passed ? PASS_MS : STEP_MS, speed));
     return () => clearTimeout(timer);
-  }, [index, frame, last, passed, slow]);
+  }, [index, frame, last, passed, speed]);
 
   // 앞 문제의 '다음'을 두 번 누르면 둘째 누름이 여기에 닿는다.
   const [openedAt] = useState(() => performance.now());
