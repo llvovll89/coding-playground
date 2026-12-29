@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Flower } from '../core/rules';
 import type { World } from '../core/world';
 
@@ -138,20 +139,51 @@ export const Burrow = () => (
   </svg>
 );
 
+/** 세상마다 다른 언덕 모양. 색종이를 가위로 오린 선이다. */
+const RIDGE: Partial<Record<World, string>> = {
+  garden: 'M0 21v-5Q20 4 45 14t55-3v10z',
+  sky: 'M0 21V12q3-9 9-6 5-9 12-1 7-7 12 2 8-6 13 1 6-8 13-1 7-7 13 1 6-6 12 0 8-6 16 4v9z',
+  pond: 'M0 21V10q5 7 10 0 5 7 10 0 5 7 10 0 5 7 10 0 5 7 10 0 5 7 10 0 5 7 10 0 5 7 10 0 5 7 10 0 5 7 10 0v11z',
+  tree: 'M0 21V8q8-9 14 1 8-10 17-2 7-7 14 2 9-9 17-1 8-8 15 1 9-8 16 0 5-3 7-2v14z',
+  note: 'M0 21V9l6 5 5-7 7 6 6-8 7 7 5-5 7 6 6-7 7 6 6-6 6 7 7-7 6 6 6-6 7 7 6-4v17z',
+  bloom: 'M0 21V8q6-8 12 0 6-8 12 0 6-8 13 0 6-8 13 0 6-8 12 0 7-8 13 0 6-8 13 0 6-8 12 0v13z',
+  castle: 'M0 21V7h6v5h6V7h6v5h6V7h6v5h6V7h6v5h6V7h6v5h6V7h6v5h6V7h6v5h6V7h6v5h6V7h4v14z',
+  moon: 'M0 21V10q14-10 30-3t28 1 24-3 18 6v10z',
+};
+const EASY_RIDGE = 'M0 21V9q6-8 13 0t14-1 12 1 14-1 13 1 12-1 12 1 10-2v14z';
+
 /** 땅과 하늘이 만나는 선. 색종이를 오려 겹친 것처럼 앞뒤 두 겹이다. */
 export function Hills({ world }: { world: World }) {
+  const ridge = RIDGE[world] ?? EASY_RIDGE;
   return (
-    <svg className={`hills hills-${world} world-${world}`} viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
-      {world === 'garden'
-        ? <><path d="M0 21V9Q16-3 34 8T68 7t32 0v14z" fill="#2f8f6b" /><path d="M0 21v-5Q20 4 45 14t55-3v10z" fill="var(--ground)" /></>
-        : world === 'sky' ? <path d="M0 21V12q3-9 9-6 5-9 12-1 7-7 12 2 8-6 13 1 6-8 13-1 7-7 13 1 6-6 12 0 8-6 16 4v9z" fill="var(--ground)" />
-        : world === 'pond' ? <path d="M0 21V10q5 7 10 0 5 7 10 0 5 7 10 0 5 7 10 0 5 7 10 0 5 7 10 0 5 7 10 0 5 7 10 0 5 7 10 0 5 7 10 0v11z" fill="var(--ground)" />
-        : world === 'tree' ? <path d="M0 21V8q8-9 14 1 8-10 17-2 7-7 14 2 9-9 17-1 8-8 15 1 9-8 16 0 5-3 7-2v14z" fill="var(--ground)" />
-        : world === 'note' ? <path d="M0 21V9l6 5 5-7 7 6 6-8 7 7 5-5 7 6 6-7 7 6 6-6 6 7 7-7 6 6 6-6 7 7 6-4v17z" fill="var(--ground)" />
-        : world === 'bloom' ? <path d="M0 21V8q6-8 12 0 6-8 12 0 6-8 13 0 6-8 13 0 6-8 12 0 7-8 13 0 6-8 13 0 6-8 12 0v13z" fill="var(--ground)" />
-        : world === 'castle' ? <path d="M0 21V7h6v5h6V7h6v5h6V7h6v5h6V7h6v5h6V7h6v5h6V7h6v5h6V7h6v5h6V7h6v5h6V7h4v14z" fill="var(--ground)" />
-        : world === 'moon' ? <path d="M0 21V10q14-10 30-3t28 1 24-3 18 6v10z" fill="var(--ground)" />
-        : <path d="M0 21V9q6-8 13 0t14-1 12 1 14-1 13 1 12-1 12 1 10-2v14z" fill="var(--ground)" />}
+    <svg className={`hills world-${world}`} viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
+      <path d={ridge} fill="var(--far)" transform="translate(100 -8.6) scale(-1 1.4)" />
+      <path d={ridge} fill="var(--ground)" />
     </svg>
   );
+}
+
+/** 언덕 위에 큼직하게 서 있는 것. 어느 세상인지 글을 읽지 않아도 알 수 있게 한다. */
+const BigTree = () => <>
+  <path d="M35 44h11l4 32H31z" fill="#7a4b3a" /><path d="M8 40a15 15 0 0 1 9-24 21 21 0 0 1 41-4 17 17 0 0 1 14 28q-8 13-23 8-10 9-21 0-14 4-20-8z" fill="#3f9a4f" />
+  <path d="M20 26q3-8 12-9" fill="none" stroke="#8fd46f" strokeWidth="5" strokeLinecap="round" /><circle cx="28" cy="38" r="5" fill="#e8383f" /><circle cx="50" cy="26" r="5" fill="#e8383f" /><circle cx="56" cy="41" r="5" fill="#e8383f" />
+</>;
+const Pencil = () => <>
+  <path d="M28 76V24l12-20 12 20v52z" fill="#ffcb3d" /><path d="M36 76V24h8v52z" fill="#f0a72c" /><path d="M28 24L40 4l12 20q-6 5-12 0-6 5-12 0z" fill="#ffe9c7" /><path d="M36 11l4-7 4 7q-4 3-8 0z" fill="#2b1b3d" />
+</>;
+const Crayon = () => <>
+  <path d="M27 76V32h26v44z" fill="#5bb8f7" /><path d="M32 32l4-18h8l4 18z" fill="#2f8ab3" /><path d="M27 40h26v7H27zM27 64h26v7H27z" fill="#2f8ab3" />
+</>;
+const Rocket = () => <>
+  <path d="M22 50L8 66l16-2zM58 50l14 16-16-2z" fill="#e8383f" /><path d="M40 2q20 18 18 44l-4 16H26l-4-16Q20 20 40 2z" fill="#f4f7ff" /><path d="M40 2q9 8 13 19H27Q31 10 40 2z" fill="#e8383f" />
+  <circle cx="40" cy="34" r="9" fill="#5bb8f7" stroke="#5d7398" strokeWidth="4" /><path d="M31 62h18l-9 17z" fill="#ffcb3d" />
+</>;
+const LANDMARKS: Record<World, [() => ReactNode, () => ReactNode, () => ReactNode] | null> = {
+  soil: null, garden: [Bush, Mushroom, Flowers], pond: [Reeds, Lotus, Reeds], tree: [BigTree, BigTree, BigTree], sky: [Planet, Cloud, Cloud], moon: [Crystal, Rock, Crystal], note: [Pencil, Crayon, Pencil],
+  bloom: [Dome, Sprig, Dome], castle: [Tower, Gem, Tower], snow: [Pine, Snowman, Pine], fair: [Wheel, Tent, Tent], candy: [Lollipop, Cupcake, Lollipop], space: [Rocket, Dish, Planet],
+};
+
+/** 언덕 위의 세 가지. from은 가장 큰 것이 서는 쪽이다. */
+export function Landmarks({ world, from = 'right' }: { world: World; from?: 'left' | 'right' }) {
+  return <>{LANDMARKS[world]?.map((Shape, i) => <svg key={i} className={`landmark landmark-${i} from-${from} on-${world}`} viewBox="0 0 80 80" aria-hidden="true"><Shape /></svg>)}</>;
 }

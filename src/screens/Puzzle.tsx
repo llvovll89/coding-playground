@@ -14,6 +14,7 @@ import { NewHat } from '../components/NewHat';
 import { Apple } from '../components/Character';
 import { Board } from '../components/Board';
 import { NextButton, SayBar, TopBar } from '../components/Chrome';
+import { Scene } from '../components/Scene';
 import { CommandCard } from '../components/CommandCard';
 import { Finger } from '../components/Finger';
 import { ProgramRow } from '../components/ProgramRow';
@@ -145,8 +146,8 @@ export function Puzzle({ level, surprise }: { level: Level; surprise?: { number:
   // 놓던 카드를 잃지 않도록 화면만 바꾼다.
   if (help && level.stage !== 'my' && level.stage !== 'new') return <Lesson stage={level.stage} onDone={() => setHelp(false)} />;
   return (
-    <main className={`world world-${world}`}><div className="play">
-      <TopBar title={title} onHelp={level.stage === 'my' || level.stage === 'new' || running || won ? undefined : () => setHelp(true)}>
+    <Scene world={world}>
+      <TopBar title={title} stage={level.stage === 'my' || level.stage === 'new' ? undefined : level.stage} onHelp={level.stage === 'my' || level.stage === 'new' || running || won ? undefined : () => setHelp(true)}>
         {canRedraw && <a href={`${MAKE}/${level.id}`} className="round-button" aria-label="길 고치기"><PencilSimpleIcon weight="fill" /></a>}
         {pair && !won && <span className="turns" role="img" aria-label={`${TEAMS[state.turn]} 차례`}><StarShape className={state.turn === 0 ? 'my-turn' : ''} /><Apple className={state.turn === 1 ? 'my-turn' : ''} /></span>}
         {won && <TodayDots />}
@@ -204,6 +205,6 @@ export function Puzzle({ level, surprise }: { level: Level; surprise?: { number:
           </>
         )}
       </section>
-    </div></main>
+    </Scene>
   );
 }

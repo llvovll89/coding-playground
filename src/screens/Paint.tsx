@@ -11,6 +11,7 @@ import { playNote, playSound } from '../audio/sound';
 import { BoardFit } from '../components/BoardFit';
 import { Character } from '../components/Character';
 import { SayBar, TopBar } from '../components/Chrome';
+import { Scene } from '../components/Scene';
 import { CommandCard } from '../components/CommandCard';
 import { MiniPicture } from '../components/MiniPicture';
 import { ProgramRow } from '../components/ProgramRow';
@@ -136,7 +137,7 @@ export function Paint() {
   const clearing = drawn && selected === null && program.length > 0;
 
   return (
-    <main className="world world-note"><div className="play">
+    <Scene world="note">
       <TopBar title="색칠 놀이">
         <button type="button" className="round-button" aria-label="되돌리기" disabled={running || !state.past.length} onClick={() => { playSound('remove'); dispatch({ type: 'undo' }); }}><ArrowUUpLeftIcon weight="bold" /></button>
         <button type="button" className={`round-button ${cheer ? 'glow' : ''}`} aria-label="그림책" disabled={running} onClick={openAlbum}><ImagesIcon weight="fill" /></button>
@@ -204,6 +205,6 @@ export function Paint() {
           <button type="button" className="big-button quiet-button album-close" onClick={closeAlbum}>닫기</button>
         </div>
       </dialog>
-    </div></main>
+    </Scene>
   );
 }

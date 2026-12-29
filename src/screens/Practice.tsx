@@ -7,6 +7,7 @@ import { Burrow } from '../components/Scenery';
 import { TodayDots } from '../components/Stamp';
 import { NewHat } from '../components/NewHat';
 import { NextButton, SayBar, TopBar } from '../components/Chrome';
+import { useSkyBar } from '../components/Scene';
 import { move, same, starOf, startOf, type Dir } from '../core/engine';
 import type { Practice as PracticeItem } from '../core/practice';
 import { progressStore, stepAfter, useProgress } from '../core/progress';
@@ -21,6 +22,7 @@ const place = ([x, y]: Spot): CSSProperties => ({ left: `${x}%`, top: `${y}%` })
 
 /** 부르는 쪽에서 key={item.id}로 연습마다 새로 시작시킨다. */
 export function Practice({ item }: { item: PracticeItem }) {
+  useSkyBar('soil');
   const [done, setDone] = useState(false);
   const next = stepAfter(item.id, useProgress());
   const [openedAt] = useState(() => performance.now());

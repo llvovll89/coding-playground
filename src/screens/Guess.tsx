@@ -6,6 +6,7 @@ import { useAfterSteps } from '../afterSteps';
 import { playNote, playSound } from '../audio/sound';
 import { Board } from '../components/Board';
 import { NextButton, SayBar, TopBar } from '../components/Chrome';
+import { Scene } from '../components/Scene';
 import { NewHat } from '../components/NewHat';
 import { ProgramRow } from '../components/ProgramRow';
 import { StepButton } from '../components/StepButton';
@@ -51,8 +52,8 @@ export function Guess({ level }: { level: Level }) {
 
   if (help) return <Lesson stage="guess" onDone={() => setHelp(false)} />;
   return (
-    <main className={`world world-${WORLD_OF[level.stage]}`}><div className="play">
-      <TopBar title={levelName({ id: level.id, stage: 'guess' })} onHelp={running || won ? undefined : () => setHelp(true)}>{won && <TodayDots />}</TopBar>
+    <Scene world={WORLD_OF[level.stage]}>
+      <TopBar title={levelName({ id: level.id, stage: 'guess' })} stage="guess" onHelp={running || won ? undefined : () => setHelp(true)}>{won && <TodayDots />}</TopBar>
       <Board
         world={WORLD_OF[level.stage]} rows={level.rows} at={path[frame]} trail={path.slice(0, frame).map((at, i) => ({ at, dir: program[i]! }))}
         star={star} look={running ? program[frame] : null} won={won}
@@ -70,6 +71,6 @@ export function Guess({ level }: { level: Level }) {
           : running ? <div className="flex gap-2"><StepButton manual={manual} onStep={() => dispatch({ type: 'step' })} /><button type="button" className="big-button stop-button" onClick={event => { if (!tooSoon(event)) dispatch({ type: 'stop' }); }}><StopIcon weight="fill" aria-hidden="true" />멈춤</button></div>
             : <button type="button" className="big-button go-button" onClick={event => { went(event); dispatch({ type: 'go' }); }}><PlayIcon weight="fill" aria-hidden="true" />출발</button>}
       </section>
-    </div></main>
+    </Scene>
   );
 }

@@ -20,6 +20,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@fontsource/jua": "^6.0.0",
     "@tailwindcss/vite": "^4.1.0",
     "@types/node": "^22.20.8",
     "@types/react": "^19.1.0",

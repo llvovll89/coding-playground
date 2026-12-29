@@ -3,6 +3,7 @@ import { HouseIcon } from '@phosphor-icons/react/dist/icons/House';
 import { PrinterIcon } from '@phosphor-icons/react/dist/icons/Printer';
 import { Character } from '../components/Character';
 import { SayBar, TopBar } from '../components/Chrome';
+import { useSkyBar } from '../components/Scene';
 import { MedalShape } from '../components/Medal';
 import { StampShape } from '../components/Stamp';
 import { StarShape } from '../components/Stars';
@@ -18,6 +19,7 @@ export function Award({ stage }: { stage: AwardId }) {
   const progress = useProgress();
   const { name, awards } = progress;
   const all = stage === 'all';
+  useSkyBar(all ? 'castle' : WORLD_OF[stage]);
   const title = `${all ? '꼬마 코딩' : stageOf(stage).name} 박사`;
   const day = awards[stage];
   const { today } = useRoute();

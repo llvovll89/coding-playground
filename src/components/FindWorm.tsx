@@ -15,7 +15,7 @@ export function FindWorm({ map, here }: { map: RefObject<HTMLElement | null>; he
       // 화면 위아래에 떠 있는 줄 뒤에 숨은 것도 안 보이는 것이다. 눕힌 휴대폰에서는 위쪽 줄이 떠 있지 않다.
       const header = map.current?.querySelector('.map-header');
       const top = header && getComputedStyle(header).position === 'fixed' ? header.getBoundingClientRect().bottom : 0;
-      const bottom = map.current?.querySelector('.plays')?.getBoundingClientRect().height ?? 0;
+      const bottom = map.current?.querySelector('.dock')?.getBoundingClientRect().height ?? 0;
       watch = new IntersectionObserver(entries => {
         const { isIntersecting, boundingClientRect } = entries[entries.length - 1];
         setAway(isIntersecting ? null : boundingClientRect.top < top ? 'up' : 'down');

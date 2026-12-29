@@ -3,6 +3,7 @@ import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/icons/ArrowsCloc
 import { PrinterIcon } from '@phosphor-icons/react/dist/icons/Printer';
 import { Character } from '../components/Character';
 import { TopBar } from '../components/Chrome';
+import { useSkyBar } from '../components/Scene';
 import { CardFace } from '../components/CommandCard';
 import { Obstacle } from '../components/Scenery';
 import { StarShape } from '../components/Stars';
@@ -17,6 +18,7 @@ const EACH = 4;
 
 /** 화면 없이 노는 종이 한 장. 카드를 오려 차례로 놓고, 지렁이를 손으로 옮겨 본다. */
 export function Paper() {
+  useSkyBar('soil');
   const [rows, setRows] = useState(() => surpriseMap(EASY));
   // '활동지 보기'를 두 번 누르면 둘째 누름이 '종이로 뽑기'에 닿을 수 있다.
   const [openedAt] = useState(() => performance.now());

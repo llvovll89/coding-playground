@@ -8,18 +8,16 @@ import { HandTapIcon } from '@phosphor-icons/react/dist/icons/HandTap';
 import { LockIcon } from '@phosphor-icons/react/dist/icons/Lock';
 import { MouseIcon } from '@phosphor-icons/react/dist/icons/Mouse';
 import { MouseLeftClickIcon } from '@phosphor-icons/react/dist/icons/MouseLeftClick';
-import { PencilSimpleIcon } from '@phosphor-icons/react/dist/icons/PencilSimple';
-import { CalendarStarIcon } from '@phosphor-icons/react/dist/icons/CalendarStar';
-import { PaintBrushIcon } from '@phosphor-icons/react/dist/icons/PaintBrush';
-import { GiftIcon } from '@phosphor-icons/react/dist/icons/Gift';
-import { UsersIcon } from '@phosphor-icons/react/dist/icons/Users';
+import { PlayIcon } from '@phosphor-icons/react/dist/icons/Play';
+import { PuzzlePieceIcon } from '@phosphor-icons/react/dist/icons/PuzzlePiece';
 import { ImageIcon } from '@phosphor-icons/react/dist/icons/Image';
 import { useArrive } from '../arrive';
 import { Character, KidFace, Worm } from '../components/Character';
 import { FindWorm } from '../components/FindWorm';
 import { HoldLink } from '../components/HoldLink';
 import { Hat } from '../components/Hat';
-import { Hills } from '../components/Scenery';
+import { useSkyBar } from '../components/Scene';
+import { Hills, Landmarks } from '../components/Scenery';
 import { MedalShape } from '../components/Medal';
 import { StampShape } from '../components/Stamp';
 import { StampBook } from '../components/StampBook';
@@ -34,7 +32,7 @@ import { diplomaCount, isLevelOpen, isMakeOpen, isStageDone, isStageOpen, nextUp
 import { WORLD_OF, type World } from '../core/world';
 import { shrinkPhoto } from '../photo';
 import { changePlayer } from '../rest';
-import { awardHref, hrefFor, learnHref, MAKE, PAINT, PAIR, SURPRISE, TODAY } from '../route';
+import { awardHref, hrefFor, learnHref, PLAYS } from '../route';
 
 const PRACTICE_ICON = { tap: HandTapIcon, drag: HandGrabbingIcon, hover: CursorIcon, click: MouseLeftClickIcon, keys: ArrowsOutCardinalIcon };
 const WIDE = window.matchMedia('(min-width: 600px)');
@@ -42,14 +40,6 @@ const useWide = () => useSyncExternalStore(listener => { WIDE.addEventListener('
 /** 지렁이가 화면 왼쪽 밖에서 굴을 타고 들어온다. */
 const ENTRY_X = -8;
 
-/** 배우는 문제와 따로, 지도 어디에서나 할 수 있는 놀이. 열리면 화면 아래에 늘 보인다. */
-const PLAYS = [
-  { id: 'today', name: '오늘 놀이', href: TODAY, Icon: CalendarStarIcon },
-  { id: 'make', name: '내 길', href: MAKE, Icon: PencilSimpleIcon },
-  { id: 'paint', name: '색칠', href: PAINT, Icon: PaintBrushIcon },
-  { id: 'surprise', name: '깜짝 문제', href: SURPRISE, Icon: GiftIcon },
-  { id: 'pair', name: '둘이서', href: PAIR, Icon: UsersIcon },
-];
 /** 아래 줄부터 한 줄에 놓을 돌의 수. */
 const ROWS: Record<Stage, { wide: number[]; narrow: number[] }> = {
   seq: { wide: [5, 5], narrow: [4, 3, 3] },
@@ -92,7 +82,9 @@ function JourneyMap({ input }: { input: InputKind }) {
   const road = [{ x: ENTRY_X, y: spots[0].y }, ...spots];
   // 다 풀었으면 맨 위 문제까지 몸을 뻗고 그 위에 앉는다.
   const here = next ?? spots[spots.length - 1].id;
-  const body = trailPath(road, spots.findIndex(spot => spot.id === here) + 1);
+  /** 넓은 화면에서는 길이 가운데에 모여 있어서, 화면이 아무리 넓어도 왼쪽 끝에서 곧게 들어오게 한다. */
+  const enter = (path: string) => `M-400 ${road[0].y.toFixed(2)}L${path.slice(1)}`;
+  const body = enter(trailPath(road, spots.findIndex(spot => spot.id === here) + 1));
   const worlds: World[] = ['soil', ...STAGES.map(({ id }) => WORLD_OF[id])];
 
   // 지도가 화면보다 길면 지렁이가 있는 곳부터 보여 준다.
@@ -100,24 +92,28 @@ function JourneyMap({ input }: { input: InputKind }) {
   useLayoutEffect(() => { map.current?.querySelector('.here')?.scrollIntoView({ block: 'center' }); }, [wide]);
 
   const playsOpen = isMakeOpen(progress);
+  const nextPractice = practices.find(item => item.id === next);
+  const nextLevel = LEVELS.find((item): item is Level & { stage: Stage } => item.id === next);
+  useSkyBar(nextLevel ? WORLD_OF[nextLevel.stage] : nextPractice ? 'soil' : 'space');
   const heading = useArrive('꼬마 코딩');
 
   return (
-    <main className={`map ${playsOpen ? 'with-plays' : ''}`} ref={map} style={{ '--rows': height } as CSSProperties}>
+    <main className="map" ref={map} style={{ '--rows': height } as CSSProperties}>
       {/* 위에 있는 것부터 그려야 아래 세상의 언덕이 그 위에 겹친다. */}
-      {bands.map((band, i) => <Band key={worlds[i]} world={worlds[i]} top={band.top} bottom={band.bottom} />).reverse()}
-      <svg className="road" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <path className="road-hole" d={trailPath(road)} />
-        <path className="road-body" d={body} />
-        <path className="road-rings" d={body} />
-      </svg>
-
-      <header className="map-header world-space">
-        <h1 ref={heading} tabIndex={-1} className="logo mr-auto">꼬마 코딩</h1>
+      {bands.map((band, i) => <Band key={worlds[i]} world={worlds[i]} band={band} />).reverse()}
+      <header className="map-header">
+        <h1 ref={heading} tabIndex={-1} className="logo">꼬마 코딩</h1>
         <StarCount value={all.filter(item => progress.done.includes(item.id)).length} max={all.length} />
         <StampBook />
         <CharacterButton />
       </header>
+      <div className="trail">
+      <svg className="road" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <path className="road-hole" d={enter(trailPath(road))} />
+        <path className="road-body" d={body} />
+        <path className="road-rings" d={body} />
+      </svg>
+
       <Sign world="soil" name="친해지기" band={bands[0]} />
       {STAGES.map(({ id, name, opens }, i) => (
         <Sign key={id} world={WORLD_OF[id]} name={name} band={bands[i + 1]}>
@@ -141,12 +137,13 @@ function JourneyMap({ input }: { input: InputKind }) {
           >{Icon ? <Icon weight="fill" aria-hidden="true" /> : number}</Stone>
         );
       })}
+      </div>
       <FindWorm map={map} here={`${here}-${wide}`} />
-      {playsOpen && (
-        <nav className="plays" aria-label="놀이">
-          {PLAYS.map(({ id, name, href, Icon }) => <a key={id} href={href} className={`chip play-${id}`}><Icon weight="fill" aria-hidden="true" />{name}</a>)}
-        </nav>
-      )}
+      {/* 아이가 고를 것은 둘뿐이다. 이어서 배우거나, 놀이방에 가거나. */}
+      <nav className="dock" aria-label="무엇을 할까">
+        {playsOpen && <a href={PLAYS} className="big-button plays-button"><PuzzlePieceIcon weight="fill" aria-hidden="true" />놀이방</a>}
+        {next && <a href={hrefFor(next)} className="big-button go-button"><PlayIcon weight="fill" aria-hidden="true" />{nextPractice?.name ?? levelName(nextLevel!)}<span className="dock-more">{' '}하러 가자!</span></a>}
+      </nav>
       <footer className="map-footer world-soil">
         <button type="button" className="chip" onClick={() => progressStore.set({ input: other })}>
           {other === 'mouse' ? <MouseIcon weight="fill" aria-hidden="true" /> : <HandTapIcon weight="fill" aria-hidden="true" />}{other === 'mouse' ? '마우스로' : '손가락으로'}
@@ -160,6 +157,7 @@ function JourneyMap({ input }: { input: InputKind }) {
 function ChooseInput() {
   const pick = (input: InputKind) => progressStore.set({ input });
   const heading = useArrive('무엇으로 할까?');
+  useSkyBar('sky');
   return (
     <main className="choose">
       <div className="choose-sky world-sky" aria-hidden="true">
@@ -178,8 +176,14 @@ function ChooseInput() {
   );
 }
 
-function Band({ world, top, bottom }: { world: World; top: number; bottom: number }) {
-  return <div className={`band world-${world}`} style={{ top: `${top}%`, height: `${bottom - top}%` }}>{world !== 'space' && <Hills world={world} />}</div>;
+function Band({ world, band }: { world: World; band: MapLayout['bands'][number] }) {
+  return (
+    <div className={`band world-${world}`} style={{ top: `${band.top}%`, height: `${band.bottom - band.top}%` }}>
+      {/* 길은 제목 반대쪽으로 올라가므로, 큰 것은 제목 쪽 언덕에 세운다. */}
+      <Landmarks world={world} from={band.titleSide} />
+      {world !== 'space' && <Hills world={world} />}
+    </div>
+  );
 }
 
 function Sign({ world, name, band, children }: { world: World; name: string; band: MapLayout['bands'][number]; children?: ReactNode }) {

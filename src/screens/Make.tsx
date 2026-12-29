@@ -4,6 +4,7 @@ import { playSound } from '../audio/sound';
 import { BoardFit } from '../components/BoardFit';
 import { Apple, Character } from '../components/Character';
 import { SayBar, TopBar } from '../components/Chrome';
+import { Scene } from '../components/Scene';
 import { Burrow, Obstacle } from '../components/Scenery';
 import { StarShape } from '../components/Stars';
 import { Wall } from '../components/CommandCard';
@@ -83,7 +84,7 @@ export function Make({ id }: { id: string }) {
   }
 
   return (
-    <main className="world world-garden" onClickCapture={event => { if ((event.target as Element).closest('a')) keepDraft(); }}><div className="play">
+    <Scene world="garden" onClickCapture={event => { if ((event.target as Element).closest('a')) keepDraft(); }}>
       <TopBar title="내 길 만들기" />
       <BoardFit>
         <div className="board making" style={{ '--cols': rows[0].length, '--rows': rows.length } as CSSProperties}>
@@ -121,6 +122,6 @@ export function Make({ id }: { id: string }) {
           <button type="button" className="big-button go-button" onClick={go}><PlayIcon weight="fill" aria-hidden="true" />풀어 보기</button>
         </div>
       </section>
-    </div></main>
+    </Scene>
   );
 }

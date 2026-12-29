@@ -148,7 +148,7 @@ async function check({ name, width, height, touch }, part) {
   });
 
   /** 지렁이 찾기 단추가 가리는 것. 돌은 그쪽으로 더 스크롤하면 보이므로, 늘 떠 있거나 맨 끝에 있는 단추만 본다. */
-  const covered = () => page.evaluate(() => { const f = document.querySelector('.find-worm').getBoundingClientRect(); return [...document.querySelectorAll('.plays, .map-footer > *, .map-header > *:not(dialog)')].filter(el => { const b = el.getBoundingClientRect(); return b.left < f.right && b.right > f.left && b.top < f.bottom && b.bottom > f.top; }).map(el => el.textContent); });
+  const covered = () => page.evaluate(() => { const f = document.querySelector('.find-worm').getBoundingClientRect(); return [...document.querySelectorAll('.dock > *, .map-footer > *, .map-header > *:not(dialog)')].filter(el => { const b = el.getBoundingClientRect(); return b.left < f.right && b.right > f.left && b.top < f.bottom && b.bottom > f.top; }).map(el => el.textContent); });
 
   /** 지렁이가 있는 돌이 화면 안에 보이고, 돌과 제목이 서로 가리지 않는다. */
   async function mapReady(label) {
@@ -248,6 +248,11 @@ async function check({ name, width, height, touch }, part) {
     const open = async () => { await press(button('그림책')); await album.waitFor(); await calm(); };
 
     await page.goto(`${base}#/`); await mapReady('색칠 단추가 있는 홈'); await fits('색칠 단추가 있는 홈'); await shot('90-paint-home');
+    await press(page.getByRole('link', { name: '놀이방' })); await page.getByRole('heading', { name: '놀이방' }).waitFor(); await fits('놀이방'); await shot('97-plays');
+    // 이름표가 방 밖으로 나가거나 다른 방을 가리지 않는다
+    assert.equal(await page.evaluate(() => document.querySelector('meta[name="theme-color"]').content), '#a5e2f3', '주소창 색이 놀이방과 다름');
+    assert.deepEqual(await page.evaluate(() => { const rooms = [...document.querySelectorAll('.room')].map(el => el.getBoundingClientRect()); return [...document.querySelectorAll('.room-name')].filter((el, i) => { const b = el.getBoundingClientRect(), r = rooms[i]; return b.left < r.left || b.right > r.right || b.bottom > r.bottom || r.bottom > innerHeight || r.height < 64; }).map(el => el.textContent); }), [], '놀이방 이름표가 넘침');
+    await page.goBack(); await page.locator('.map .here').waitFor(); assert.ok(await page.evaluate(() => document.querySelector('.road-body').getBoundingClientRect().left < 0 && !!(document.querySelector('.map-header').compareDocumentPosition(document.querySelector('.stone')) & Node.DOCUMENT_POSITION_FOLLOWING)), '지렁이가 화면 안에서 시작하거나, 위쪽 단추가 돌보다 뒤에 있음'); assert.equal(await page.locator('.dock .go-button').getAttribute('href'), await page.locator('.stone.next').getAttribute('href')); await press(page.getByRole('link', { name: '놀이방' }));
     await press(page.getByRole('link', { name: '색칠', exact: true })); await page.getByRole('heading', { name: '색칠 놀이' }).waitFor();
     await fits('색칠 놀이', true); await shot('91-paint');
     // 크레용을 바꾸며 놓고, 거듭 출발하면 무늬가 이어진다
@@ -313,7 +318,7 @@ async function check({ name, width, height, touch }, part) {
 
   async function basic() {
     await page.goto(base); await button(touch ? '손가락' : '마우스').waitFor();
-    await fits('고르기'); await page.waitForTimeout(1300); await shot('0-choose');
+    await fits('고르기'); assert.ok(await page.evaluate(() => Math.max(...[...document.querySelectorAll('.choose .choice')].map(el => el.getBoundingClientRect().bottom)) <= innerHeight), '첫 화면의 두 단추가 한눈에 안 들어옴'); await page.waitForTimeout(1300); await shot('0-choose');
     await press(page.getByRole('button', { name: touch ? '손가락' : '마우스', exact: true }));
     await fits('홈'); await mapReady('홈'); await shot('1-home');
 
@@ -641,9 +646,9 @@ async function check({ name, width, height, touch }, part) {
     // 홈: 놀이 단추가 늘 보이고, 맨 아래까지 내려도 다른 단추를 가리지 않는다
     await page.goto(`${base}#/`); await mapReady('놀이 단추 홈'); await shot('36-home');
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-    const bar = await page.evaluate(() => ({ plays: document.querySelector('.plays').getBoundingClientRect().top, footer: Math.max(...[...document.querySelectorAll('.map-footer > *')].map(el => el.getBoundingClientRect().bottom)) }));
+    const bar = await page.evaluate(() => ({ plays: document.querySelector('.dock').getBoundingClientRect().top, footer: Math.max(...[...document.querySelectorAll('.map-footer > *')].map(el => el.getBoundingClientRect().bottom)) }));
     assert.ok(bar.footer <= bar.plays, `놀이 단추가 아래 단추를 가림 ${JSON.stringify(bar)}`); await shot('37-home-bottom');
-    await press(page.getByRole('link', { name: '깜짝 문제' })); await page.getByRole('heading', { name: '깜짝 문제 1' }).waitFor();
+    await press(page.getByRole('link', { name: '놀이방' })); await press(page.getByRole('link', { name: '깜짝 문제' })); await page.getByRole('heading', { name: '깜짝 문제 1' }).waitFor();
 
     // 어른 화면: 막혔던 문제
     await page.goto(`${base}#/grownup`);
@@ -797,7 +802,7 @@ async function check({ name, width, height, touch }, part) {
 
     // 오늘의 놀이: 홈 아래에서 들어가 세 개를 차례로 푼다
     await page.goto(`${base}#/`); await mapReady('오늘의 놀이 전 홈');
-    await press(page.getByRole('link', { name: '오늘 놀이' })); await says('세 가지');
+    await press(page.getByRole('link', { name: '놀이방' })); await press(page.getByRole('link', { name: '오늘 놀이' })); await says('세 가지');
     await fits('오늘의 놀이', true); await shot('48-today');
     // 다른 탭에서 어제 기록으로 바뀌어도 빈 화면이 되지 않는다
     await page.evaluate(() => { const key = 'kids-coding:progress-v1'; const p = JSON.parse(localStorage.getItem(key)); dispatchEvent(new StorageEvent('storage', { key, newValue: JSON.stringify({ ...p, plan: { ...p.plan, day: '2026-01-01' } }) })); });
@@ -814,7 +819,7 @@ async function check({ name, width, height, touch }, part) {
     }
     await fits('오늘의 놀이 끝', true); await shot('50-today-done');
     assert.equal((await saved()).stamps.length, 1, '세 개를 풀었는데 도장이 없음');
-    await page.goBack(); await page.locator('.map .here').waitFor(); // 뒤로 가기 한 번에 홈
+    await page.goBack(); await page.getByRole('heading', { name: '놀이방' }).waitFor(); await page.goBack(); await page.locator('.map .here').waitFor(); // 몇 개를 풀었든 뒤로 가기 한 번에 놀이방, 두 번에 홈
 
     // 첫 도장으로 민트색이 열리고, 고르면 화면 전체가 바뀐다
     await press(button('캐릭터 바꾸기')); assert.ok(await page.getByRole('button', { name: /^하늘, 도장/ }).isDisabled());

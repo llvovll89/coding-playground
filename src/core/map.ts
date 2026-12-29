@@ -17,8 +17,8 @@ export interface MapLayout {
 
 const HEADER = 1.2;
 const FOOTER = 1;
-/** 제목과 다음 세상 사이. 언덕이 돌을 가리지 않게 비워 둔다. */
-const HORIZON = 0.4;
+/** 제목과 다음 세상 사이. 언덕이 돌을 가리지 않고, 언덕 위의 나무나 성이 보일 만큼 비워 둔다. */
+const HORIZON = 0.75;
 
 export function layoutMap(sections: readonly MapSection[]): MapLayout {
   const height = HEADER + FOOTER + sections.reduce((sum, { rows, title }) => sum + rows.length + title, 0) + HORIZON * (sections.length - 1);

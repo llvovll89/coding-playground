@@ -33,6 +33,8 @@ interface Props {
   onPick?: (at: Pos) => void;
 }
 
+/** 성공하면 카드 색 그대로의 색종이 조각이 튄다. */
+const CONFETTI = Array.from({ length: 16 }, (_, i) => (['up', 'down', 'left', 'right'] as const)[i % 4]);
 const cellAt = ({ r, c }: Pos) => ({ '--r': r, '--c': c }) as CSSProperties;
 
 export function Board({ world, rows, at, trail = [], look, angle, bump, stuck, won, star, onPick }: Props) {
@@ -64,7 +66,7 @@ export function Board({ world, rows, at, trail = [], look, angle, bump, stuck, w
         <div className="on-board walker" style={cellAt(at)}>
           <div className={`walker-body ${bump ? `bump-${bump}` : ''} ${won ? 'cheer' : ''}`}><Character className="size-full" look={look} mood={won ? 'yum' : bump || stuck ? 'oops' : 'happy'} /></div>
           {angle !== undefined && !won && <span className="nose" style={{ transform: `rotate(${angle}deg)` }} aria-hidden="true"><i /></span>}
-          {won && <span className="burst" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map(i => <StarShape key={i} />)}</span>}
+          {won && <span className="burst" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map(i => <StarShape key={i} />)}{CONFETTI.map((face, i) => <i key={i} className={`card-${face}`} style={{ '--i': i } as CSSProperties} />)}</span>}
         </div>
       </div>
     </BoardFit>

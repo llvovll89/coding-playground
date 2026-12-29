@@ -4,6 +4,7 @@ import { ArrowFatRightIcon } from '@phosphor-icons/react/dist/icons/ArrowFatRigh
 import { playSound } from '../audio/sound';
 import { Board } from '../components/Board';
 import { SayBar, TopBar } from '../components/Chrome';
+import { Scene } from '../components/Scene';
 import { ProgramRow } from '../components/ProgramRow';
 import { lastFrame, type Dir, type Program } from '../core/engine';
 import { LESSONS } from '../core/lessons';
@@ -58,7 +59,7 @@ export function Lesson({ stage, onDone }: { stage: Stage; onDone: () => void }) 
   const use = frame > 0 ? uses[frame - 1] : null;
 
   return (
-    <main className={`world world-${WORLD_OF[stage]}`}><div className="play lesson">
+    <Scene world={WORLD_OF[stage]} layout="lesson">
       <TopBar title={stageOf(stage).name}>
         <span className="pages" role="img" aria-label={`그림 설명 ${pages.length}장 가운데 ${index + 1}장`}>{pages.map((_, i) => <i key={i} className={i === index ? 'on' : ''} />)}</span>
       </TopBar>
@@ -79,6 +80,6 @@ export function Lesson({ stage, onDone }: { stage: Stage; onDone: () => void }) 
           <button type="button" className="big-button next-button" ref={nextButton} onClick={() => turn(index + 1)}>{index + 1 < pages.length ? '다음' : '해 보기!'}<ArrowFatRightIcon weight="fill" aria-hidden="true" /></button>
         </div>
       </section>
-    </div></main>
+    </Scene>
   );
 }

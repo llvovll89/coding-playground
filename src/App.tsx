@@ -13,6 +13,7 @@ import { Lesson } from './screens/Lesson';
 import { Make } from './screens/Make';
 import { Paint } from './screens/Paint';
 import { Paper } from './screens/Paper';
+import { Plays } from './screens/Plays';
 import { Practice } from './screens/Practice';
 import { Rest } from './screens/Rest';
 import { Today } from './screens/Today';
@@ -34,6 +35,7 @@ export default function App() {
   if (resting && page !== 'award' && page !== 'surprise' && page !== 'pair' && page !== 'paint') return <Rest />;
   if (page === 'make' && isMakeOpen(progress)) return <Make key={id} id={id} />;
   if (page === 'paint' && isMakeOpen(progress)) return <Paint key={progressStore.swaps()} />;
+  if (page === 'plays' && isMakeOpen(progress)) return <Plays />;
   if (page === 'today' && isMakeOpen(progress)) return <Today />;
   if (page === 'surprise' && isMakeOpen(progress)) return <Surprise key="alone" />;
   if (page === 'pair' && isMakeOpen(progress)) return <Surprise key="pair" pair />;

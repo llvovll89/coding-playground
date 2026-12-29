@@ -3,6 +3,7 @@ import { PlayIcon } from '@phosphor-icons/react/dist/icons/Play';
 import { useArrive } from '../arrive';
 import { Character } from '../components/Character';
 import { SayBar } from '../components/Chrome';
+import { Scene } from '../components/Scene';
 import { StarShape } from '../components/Stars';
 import { REST_MS, REST_STARS } from '../core/rest';
 import { endRest, restedFor } from '../rest';
@@ -21,8 +22,8 @@ export function Rest() {
     return () => clearInterval(timer);
   }, [done]);
   return (
-    <main className="world world-moon"><div className="play">
-      <header className="top-bar"><h1 ref={heading} tabIndex={-1} className="title">쉬는 시간</h1></header>
+    <Scene world="moon">
+      <header className="top-bar"><h1 ref={heading} tabIndex={-1} className="title rest-title">쉬는 시간</h1></header>
       <div className="night" role="img" aria-label={`별 ${REST_STARS}개 중 ${lit}개가 떴어요`}>
         <div className="night-stars">{Array.from({ length: REST_STARS }, (_, i) => <StarShape key={i} className={i < lit ? 'lit' : ''} />)}</div>
         <Character className="night-worm" mood={done ? 'yum' : 'sleepy'} />
@@ -31,6 +32,6 @@ export function Rest() {
         <SayBar text={done ? '별이 다 떴어! 이제 또 놀아도 좋아.' : '눈을 쉬는 시간이야! 창밖 먼 곳을 보자.'} />
         <button type="button" className="big-button next-button" disabled={!done} onClick={endRest}>{done ? <><PlayIcon weight="fill" aria-hidden="true" />다 쉬었어</> : '쉬는 중'}</button>
       </section>
-    </div></main>
+    </Scene>
   );
 }

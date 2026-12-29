@@ -6,6 +6,7 @@ import { PlayIcon } from '@phosphor-icons/react/dist/icons/Play';
 import { SparkleIcon } from '@phosphor-icons/react/dist/icons/Sparkle';
 import { Character } from '../components/Character';
 import { SayBar, TopBar } from '../components/Chrome';
+import { Scene } from '../components/Scene';
 import { StampShape } from '../components/Stamp';
 import { StarShape } from '../components/Stars';
 import { SURPRISE_ITEM } from '../core/daily';
@@ -31,7 +32,7 @@ export function Today() {
   const nextHref = next && fromToday(next === SURPRISE_ITEM ? SURPRISE : hrefFor(next));
   const left = plan.items.length - plan.done.length;
   return (
-    <main className="world world-pond"><div className="play">
+    <Scene world="pond">
       <TopBar title="오늘의 놀이" />
       <ol className="daily">
         {plan.items.map(id => {
@@ -54,6 +55,6 @@ export function Today() {
           ? <a href={nextHref} className="big-button next-button" onClick={event => go(event, nextHref)}><PlayIcon weight="fill" aria-hidden="true" />{left === plan.items.length ? '시작!' : '다음'}</a>
           : <div className="flex items-center gap-3">{stamps.includes(today) && <StampShape className="size-14 shrink-0" />}<a href={HOME} className="big-button next-button" onClick={event => go(event, HOME)}><HouseIcon weight="fill" aria-hidden="true" />지도로</a></div>}
       </section>
-    </div></main>
+    </Scene>
   );
 }
