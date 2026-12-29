@@ -8,6 +8,7 @@ import { TopBar } from '../components/Chrome';
 import { useSkyBar } from '../components/Scene';
 import { levelName, levelsOf, STAGES, stageOf, type Level, type Stage } from '../core/levels';
 import { MAX_PICTURES } from '../core/picture';
+import { QUIZ_OPENS_AFTER, QUIZZES } from '../core/quiz';
 import { REST_CHOICES } from '../core/rest';
 import { DAILY_GOAL } from '../core/stamps';
 import { kidName, useKids } from '../core/kids';
@@ -33,6 +34,7 @@ const GUIDE = [
   { name: '한 칸씩', what: '출발한 뒤 노란 “한 칸씩” 단추를 누르면 지렁이가 멈춰 서고, 누를 때마다 한 걸음만 갑니다.', ask: '틀렸을 때 “어느 카드까지 맞았는지 한 칸씩 보자” 하고 써 보세요.' },
   { name: '보여 줘', what: '같은 문제를 네 번 틀리면 오른쪽 위에 전구가 나옵니다. 누르면 지렁이가 푸는 모습을 한 번 보여 주고 카드를 비웁니다. 직접 풀어야 별을 받습니다.', ask: '보고 난 뒤 “지렁이가 어떻게 했지?” 하고 말로 먼저 해 보게 하세요.' },
   { name: '진짜 코드', what: '순서, 반복, 만약에, 내 카드 문제를 풀고 나서 “진짜 코드”를 누르면, 놓은 카드가 어른들이 실제로 쓰는 ‘파이썬’ 코드로 나옵니다. 처음 열면 카드가 어떻게 코드가 되는지 그림으로 먼저 보여 줍니다. 줄마다 옆에 우리말 뜻이 있고, 실행을 누르면 지금 하는 줄이 빛납니다. 색깔 글자를 누르면 숫자와 방향이 바뀝니다. 별이나 기록은 그대로입니다.', ask: '코딩을 몰라도 됩니다. 옆에 적힌 우리말을 읽어 주고 “숫자를 바꾸면 어디까지 갈까?” 하고 물어보세요. 설명은 그 화면의 “이게 뭐야?”를 누르면 다시 볼 수 있습니다.' },
+  { name: '코드 풀기', what: `카드 없이 코드를 읽고 푸는 문제입니다. 빈칸에 들어갈 것을 고르고, 틀린 줄을 찾아 고치고, 지렁이가 어디까지 갈지 맞힙니다. 놀이방에 있고, 순서, 반복, 만약에, 내 카드의 별을 저마다 ${QUIZ_OPENS_AFTER}개 모으면 그 단계의 코드 문제가 열립니다.`, ask: '실행을 누르기 전에 코드를 한 줄씩 소리 내어 읽으며 손가락으로 길을 따라가 보게 하세요.' },
   { name: '코딩 찾기', what: `세탁기, 신호등, 자동문, 전자레인지, 로봇 청소기를 눌러 움직이면 그 속의 코드가 한 줄씩 빛납니다. 진짜 물건 속의 코드는 훨씬 길지만 생각하는 방법은 같습니다. 순서 문제를 ${MAKE_OPENS_AFTER}개 풀면 “놀이방”에서 열 수 있습니다.`, ask: '집에 있는 물건을 가리키며 “이건 언제 움직일까? 무엇을 되풀이할까?” 하고 물어보세요. 엘리베이터나 밥솥도 좋습니다.' },
   { name: '글로 보기', what: '다른 단계에서는 문제를 풀고 나서 “글로 보기”를 누르면, 놓은 카드가 “별에 닿을 때까지 되풀이하기”처럼 글로 나옵니다. 엔트리와 스크래치의 블록이 이렇게 생겼습니다.', ask: '한 줄씩 소리 내어 읽으면서 어느 카드인지 짚어 보게 하세요. 아직 글이 어려우면 건너뛰어도 됩니다.' },
   { name: '노래하는 카드', what: '방향마다 음이 달라서, 출발하면 놓은 순서가 멜로디로 들립니다.', ask: '눈을 감고 듣고 “방금 어느 카드였을까?” 하고 맞혀 봐도 재미있습니다.' },
@@ -58,7 +60,7 @@ export function Grownup() {
       <TopBar title="어른 화면" />
       <section>
         <h2>어디까지 왔나요</h2>
-        <ul className="stage-list">{STAGES.map(({ id, name }) => <li key={id}><span>{name}</span><span>{starsIn(id, progress)} / {levelsOf(id).length}</span></li>)}</ul>
+        <ul className="stage-list">{STAGES.map(({ id, name }) => <li key={id}><span>{name}</span><span>{starsIn(id, progress)} / {levelsOf(id).length}</span></li>)}<li><span>코드 풀기</span><span>{progress.quizzes.length} / {QUIZZES.length}</span></li></ul>
         {stuck.length ? <>
           <p>여러 번 틀렸던 문제입니다. 같은 단계에 몰려 있으면 옆에서 한 문제를 같이 풀어 주세요.</p>
           <ul className="stuck-list">{stuck.map(level => <li key={level.id}><b>{levelName(level as Level & { stage: Stage })}</b>: {progress.fails[level.id]}번 틀리고 {progress.done.includes(level.id) ? '풀었어요' : '아직 푸는 중이에요'}</li>)}</ul>

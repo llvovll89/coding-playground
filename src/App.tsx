@@ -2,7 +2,8 @@ import { useInsertionEffect } from 'react';
 import { needsLesson } from './core/lessons';
 import { getLevel, levelsOf, STAGES } from './core/levels';
 import { PRACTICES } from './core/practice';
-import { diplomaCount, isLevelOpen, isMakeOpen, isStageDone, isStageOpen, progressStore, useProgress } from './core/progress';
+import { diplomaCount, isLevelOpen, isMakeOpen, isQuizOpen, isStageDone, isStageOpen, progressStore, useProgress } from './core/progress';
+import { QUIZZES } from './core/quiz';
 import { useResting } from './rest';
 import { hrefFor, replaceRoute, useRoute } from './route';
 import { Award } from './screens/Award';
@@ -16,6 +17,7 @@ import { Paint } from './screens/Paint';
 import { Paper } from './screens/Paper';
 import { Plays } from './screens/Plays';
 import { Practice } from './screens/Practice';
+import { QuizList, QuizPlay } from './screens/Quiz';
 import { Rest } from './screens/Rest';
 import { Today } from './screens/Today';
 import { Surprise } from './screens/Surprise';
@@ -38,6 +40,10 @@ export default function App() {
   if (page === 'paint' && isMakeOpen(progress)) return <Paint key={progressStore.swaps()} />;
   if (page === 'plays' && isMakeOpen(progress)) return <Plays />;
   if (page === 'find' && isMakeOpen(progress)) return <Find />;
+  if (page === 'quiz' && isMakeOpen(progress)) {
+    const quiz = QUIZZES.find(item => item.id === id);
+    return quiz && isQuizOpen(quiz.stage, progress) ? <QuizPlay key={quiz.id} quiz={quiz} /> : <QuizList />;
+  }
   if (page === 'today' && isMakeOpen(progress)) return <Today />;
   if (page === 'surprise' && isMakeOpen(progress)) return <Surprise key="alone" />;
   if (page === 'pair' && isMakeOpen(progress)) return <Surprise key="pair" pair />;

@@ -4,7 +4,7 @@ import { loadBundle } from './bundle.mjs';
 
 const m = await loadBundle(`
   export * from './src/core/engine'; export * from './src/core/picture'; export * from './src/core/hint'; export * from './src/core/levels';
-  export * from './src/core/puzzle'; export * from './src/core/progress'; export * from './src/core/kids'; export * from './src/core/practice'; export * from './src/core/map'; export * from './src/core/repeat'; export * from './src/core/custom'; export * from './src/core/rules'; export * from './src/core/hats'; export * from './src/core/stamps'; export * from './src/core/guess'; export * from './src/core/mine'; export * from './src/core/daily'; export * from './src/core/backup'; export * from './src/core/turns'; export * from './src/core/blocks'; export * from './src/core/code'; export * from './src/core/finds'; export * from './src/core/colors'; export * from './src/core/rest'; export * from './src/core/log'; export * from './src/core/news'; export * from './src/core/lessons'; export * from './src/core/surprise'; export * from './src/core/pace';
+  export * from './src/core/puzzle'; export * from './src/core/progress'; export * from './src/core/kids'; export * from './src/core/practice'; export * from './src/core/map'; export * from './src/core/repeat'; export * from './src/core/custom'; export * from './src/core/rules'; export * from './src/core/hats'; export * from './src/core/stamps'; export * from './src/core/guess'; export * from './src/core/mine'; export * from './src/core/daily'; export * from './src/core/backup'; export * from './src/core/turns'; export * from './src/core/blocks'; export * from './src/core/code'; export * from './src/core/finds'; export * from './src/core/quiz'; export * from './src/core/colors'; export * from './src/core/rest'; export * from './src/core/log'; export * from './src/core/news'; export * from './src/core/lessons'; export * from './src/core/surprise'; export * from './src/core/pace';
 `);
 const { LEVELS, DIRS } = m;
 /** 화살표 카드를 하나씩 놓는 문제. */
@@ -1022,7 +1022,7 @@ test('진짜 코드: 누르면 그 줄만 바뀌고, 여러 번 누르면 처음
   // 보는 쪽도 바뀐다. 고칠 글자가 없는 줄은 그대로다
   const rule = m.toCode({ rules: ['r'] }, { program: ['right', 'down'], times: [1, 1], loops: 1 });
   assert.equal(m.textOf(press(3, 1, rule)[3]), '        보기("왼쪽")');
-  rule.forEach((line, i) => { if (!m.partsOf(line).value) assert.deepEqual(press(i, 1, rule), rule); });
+  rule.forEach((line, i) => { if (!m.isChangeable(line)) assert.deepEqual(press(i, 1, rule), rule); });
 });
 
 test('진짜 코드: 끝난 까닭을 말하고, 화면에 있는 코드로만 설명한다', () => {
@@ -1058,6 +1058,76 @@ test('코딩 찾기: 물건이 하는 줄이 모두 있고, 배운 이름을 하
   }
   const at = id => m.FINDS.find(find => find.id === id);
   assert.deepEqual(m.aroundOf(at('robot'), 2), [1, 0]); assert.deepEqual(m.aroundOf(at('oven'), 2), [0, 4], '부른 줄도 함께 빛난다'); assert.deepEqual(m.aroundOf(at('washer'), 1), []);
+});
+
+const quizRun = (state, ...actions) => {
+  let now = actions.reduce(m.quizReducer, state);
+  now = m.quizReducer(now, { type: 'go' });
+  for (let i = 0; now.phase === 'running'; i++) { assert.ok(i < 80, '실행이 끝나야 한다'); now = m.quizReducer(now, { type: 'tick' }); }
+  return now;
+};
+
+test('코드 풀기: 문제마다 답이 하나뿐이고, 옳은 코드는 끝까지 실행된다', () => {
+  assert.equal(new Set(m.QUIZZES.map(quiz => quiz.id)).size, m.QUIZZES.length);
+  assert.deepEqual([...new Set(m.QUIZZES.map(quiz => quiz.stage))], m.QUIZ_STAGES);
+  const values = line => ({ loop: [1, 2, 3, 4, 5], go: DIRS, look: DIRS })[line.kind] ?? [];
+  for (const quiz of m.QUIZZES) {
+    const { id, rows, code } = quiz, run = m.runCode(rows, code), wins = code => m.runCode(rows, code).end === 'win';
+    assert.equal(run.end, 'win', id); assert.ok(!run.cut, `${id}: 별에 닿고도 줄이 남음`);
+    assert.ok(rows.every(row => row.length === rows[0].length), id); assert.ok(code.length <= 7, `${id}: 코드가 일곱 줄을 넘음`);
+    if (quiz.kind === 'fill') {
+      const answer = m.answerValue(quiz);
+      assert.deepEqual(quiz.choices.filter(value => wins(m.setValue(code, quiz.line, value))), [answer], id); assert.equal(new Set(quiz.choices).size, 3, id);
+      // 고른 것이 모두 실제로 들어갈 수 있는 것이어야 한다
+      for (const value of quiz.choices) assert.equal(m.valueOf(m.setValue(code, quiz.line, value)[quiz.line]), value, id);
+    } else if (quiz.kind === 'fix') {
+      const wrong = m.initQuiz(quiz).code;
+      assert.ok(!wins(wrong), id);
+      const fixes = wrong.flatMap((line, i) => values(line).filter(value => wins(m.setValue(wrong, i, value))).map(value => [i, value]));
+      assert.deepEqual(fixes, [[quiz.line, m.answerValue(quiz)]], `${id}: 한 줄만 고쳐서 되는 방법`);
+    } else assert.ok(!rows.some(row => row.includes('#')), `${id}: 막힌 칸이 답을 알려 줌`);
+  }
+});
+
+test('코드 풀기: 고르고 실행하면 맞고, 틀릴수록 자세히 알려 준다', () => {
+  const find = id => m.initQuiz(m.QUIZZES.find(quiz => quiz.id === id));
+  for (const quiz of m.QUIZZES) {
+    const start = m.initQuiz(quiz), path = m.runCode(quiz.rows, quiz.code).path;
+    const presses = quiz.kind === 'fix' ? Array.from({ length: 5 }, (_, i) => i).find(n => m.valueOf(Array.from({ length: n }).reduce(code => m.changeLine(code, quiz.line), start.code)[quiz.line]) === m.answerValue(quiz)) : 0;
+    const actions = quiz.kind === 'fill' ? [{ type: 'pick', value: m.answerValue(quiz) }] : quiz.kind === 'fix' ? Array.from({ length: presses }, () => ({ type: 'change', line: quiz.line })) : [{ type: 'star', at: path[path.length - 1] }];
+    assert.equal(quizRun(start, ...actions).phase, 'won', quiz.id);
+  }
+  // 고르기 전에는 실행되지 않는다
+  const fill = find('loop-1');
+  assert.equal(m.blankLine(fill), 0); assert.equal(m.quizReducer(fill, { type: 'go' }).phase, 'edit'); assert.match(m.quizReducer(fill, { type: 'go' }).say, /먼저 빈칸/); assert.match(m.quizReducer(find('seq-1'), { type: 'go' }).say, /먼저 별/);
+  // 빈칸: 세 번 틀리면 답이 반짝이고, 다른 줄은 바꿀 수 없다
+  let state = fill; const seen = [];
+  for (let i = 0; i < 3; i++) { state = quizRun(state, { type: 'pick', value: 4 }); assert.equal(state.phase, 'missed'); seen.push([state.say, m.quizHint(state).choice]); }
+  assert.match(seen[0][0], /다른 것을/); assert.match(seen[1][0], /세어 봐/); assert.deepEqual(seen.map(([, choice]) => choice), [null, null, 3]);
+  assert.equal(m.quizReducer(fill, { type: 'change', line: 0 }), fill);
+  // 고치기: 두 번째부터 줄을 짚고, 그 줄을 고쳤으면 짚지 않는다
+  state = quizRun(quizRun(find('seq-3'))); assert.equal(m.quizHint(state).line, 2); assert.match(state.say, /반짝이는 줄/);
+  assert.match(quizRun(state).say, /오른쪽으로 바꿔 봐/); assert.equal(m.quizHint(m.quizReducer(state, { type: 'change', line: 2 })).line, null);
+  state = quizRun(state, { type: 'change', line: 2 }, { type: 'change', line: 0 }); assert.match(state.say, /처음 코드로/);
+  const back = m.quizReducer(state, { type: 'reset' }); assert.deepEqual(back.code, find('seq-3').code); assert.equal(back.misses, state.misses);
+  assert.match(quizRun(quizRun(quizRun(find('loop-3')))).say, /3번으로 바꿔/);
+  // 맞히기: 지나친 칸과 가지 않은 칸을 다르게 말한다
+  assert.match(quizRun(find('seq-1'), { type: 'star', at: { r: 2, c: 1 } }).say, /지나쳤어/); assert.match(quizRun(find('seq-1'), { type: 'star', at: { r: 0, c: 0 } }).say, /여기까지/); assert.match(m.quizReducer(find('seq-1'), { type: 'star', at: { r: 2, c: 0 } }).say, /나오는 곳/);
+  // 멈춤은 첫걸음 뒤에만 받는다
+  const running = m.quizReducer(m.quizReducer(fill, { type: 'pick', value: 3 }), { type: 'go' });
+  assert.equal(m.quizReducer(running, { type: 'stop' }), running); assert.equal(m.quizReducer(m.quizReducer(running, { type: 'tick' }), { type: 'stop' }).phase, 'edit');
+});
+
+test('코드 풀기: 카드로 배운 단계만큼 열리고, 푼 것은 별과 따로 모은다', () => {
+  const at = patch => ({ ...m.EMPTY, ...patch }), stars = (stage, n) => m.levelsOf(stage).slice(0, n).map(level => level.id);
+  const seq = at({ done: stars('seq', 5) }), loop = at({ done: [...stars('seq', 5), ...stars('loop', 3)] });
+  assert.ok(m.isQuizOpen('seq', seq) && !m.isQuizOpen('loop', seq) && m.isQuizOpen('loop', loop) && m.isQuizOpen('card', at({ unlockAll: true })));
+  assert.equal(m.nextQuiz(null, seq).id, 'seq-1'); assert.equal(m.nextQuiz('seq-1', at({ ...seq, quizzes: ['seq-1', 'seq-2'] })).id, 'seq-3');
+  assert.equal(m.nextQuiz('seq-4', at({ ...seq, quizzes: ['seq-4'] })).id, 'seq-1', '건너뛴 것으로 돌아간다'); assert.equal(m.nextQuiz('seq-4', at({ ...seq, quizzes: stars('seq', 4) })), null);
+  assert.equal(m.nextQuiz('seq-4', at({ ...loop, quizzes: stars('seq', 4) })).id, 'loop-1');
+  assert.deepEqual(m.parseProgress('{"quizzes":["loop-2","x","seq-1","seq-1"]}').quizzes, ['seq-1', 'loop-2']); assert.deepEqual(['{"quizzes":7}', '{}'].map(raw => m.parseProgress(raw).quizzes), [[], []]);
+  // 그 단계에서 처음 나오는 문법을 모두 풀어 준다
+  assert.deepEqual(m.QUIZ_STAGES.map(stage => m.quizStory({ stage }).map(page => page.id).join()), ['card,why,adult', 'card,loop,why,adult', 'look,until,if,adult', 'card,mine,why,adult']);
 });
 
 test('색칠 놀이: 서 있는 칸을 칠하고 가고, 종이 끝에서는 칠하고 멈춘다', () => {

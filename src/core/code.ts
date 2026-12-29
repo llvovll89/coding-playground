@@ -46,14 +46,14 @@ export function toCode(level: Pick<Level, 'mine' | 'rules'>, { program, times, l
   return loops > 1 ? loop(loops, dirs.map(dir => go(dir))) : dirs.flatMap((dir, i) => (times[i] > 1 ? loop(times[i], [go(dir)]) : [go(dir)]));
 }
 
-const FLOWER_CODE: Record<Flower, string> = { r: '빨간꽃', b: '파란꽃', w: '하얀꽃' };
-/** 파이썬 글 한 줄. value는 눌러서 바꿀 수 있는 글자다. 명령은 카드 이름과 같아서 아이가 아는 낱말이고, 파이썬은 한글 이름도 쓸 수 있다. */
+export const FLOWER_CODE: Record<Flower, string> = { r: '빨간꽃', b: '파란꽃', w: '하얀꽃' };
+/** 파이썬 글 한 줄. value는 문제에서 비우거나 바꿀 수 있는 글자다. 명령은 카드 이름과 같아서 아이가 아는 낱말이고, 파이썬은 한글 이름도 쓸 수 있다. */
 export function partsOf(line: CodeLine): { before: string; value?: string; after?: string } {
   switch (line.kind) {
     case 'go': return { before: '', value: DIR_NAME[line.dir], after: '()' };
     case 'look': return { before: '보기("', value: DIR_NAME[line.dir], after: '")' };
     case 'loop': return { before: 'for i in range(', value: `${line.times}`, after: '):' };
-    case 'if': return { before: `if ${FLOWER_CODE[line.flower]}():` };
+    case 'if': return { before: 'if ', value: FLOWER_CODE[line.flower], after: '():' };
     case 'def': return { before: 'def 내카드():' };
     case 'call': return { before: '내카드()' };
     case 'ahead': return { before: '앞으로()' };
@@ -63,7 +63,7 @@ export function partsOf(line: CodeLine): { before: string; value?: string; after
 export const textOf = (line: CodeLine) => { const { before, value = '', after = '' } = partsOf(line); return `${'    '.repeat(line.depth)}${before}${value}${after}`; };
 export const pythonOf = (code: Code) => code.map(textOf).join('\n');
 
-const TOWARD: Record<Dir, string> = { up: '위로', down: '아래로', left: '왼쪽으로', right: '오른쪽으로' };
+export const TOWARD: Record<Dir, string> = { up: '위로', down: '아래로', left: '왼쪽으로', right: '오른쪽으로' };
 const LOOK: Record<Dir, string> = { up: '위쪽을', down: '아래쪽을', left: '왼쪽을', right: '오른쪽을' };
 const FLOWER_IS: Record<Flower, string> = { r: '빨간 꽃이면', b: '파란 꽃이면', w: '하얀 꽃이면' };
 /** 코드를 모르는 어른도 소리 내어 읽어 주면 되도록, 줄마다 옆에 붙이는 우리말. 지렁이에게 시키는 말로 쓴다. */
@@ -130,6 +130,19 @@ export function runCode(rows: MapRows, code: Code): CodeRun {
   run(0, code.length, [], 1);
   return { path, dirs, steps, end: end ?? (won() ? 'win' : 'short'), cut };
 }
+
+/** 줄에서 바꿀 수 있는 것: 되풀이하는 횟수, 방향, 꽃. */
+export type CodeValue = number | Dir | Flower;
+export const valueOf = (line: CodeLine): CodeValue | null => (line.kind === 'loop' ? line.times : line.kind === 'go' || line.kind === 'look' ? line.dir : line.kind === 'if' ? line.flower : null);
+/** 그 줄의 값만 바꾼다. 줄과 맞지 않는 값이면 그대로 둔다. */
+export const setValue = (code: Code, index: number, value: CodeValue): Code => code.map((line, i): CodeLine => {
+  if (i !== index) return line;
+  if (typeof value === 'number') return line.kind === 'loop' ? { ...line, times: value } : line;
+  if (isFlower(value)) return line.kind === 'if' ? { ...line, flower: value } : line;
+  return line.kind === 'go' || line.kind === 'look' ? { ...line, dir: value } : line;
+});
+/** 눌러서 고칠 수 있는 줄. 꽃은 길에 있는 것이라 바꾸지 않는다. */
+export const isChangeable = ({ kind }: CodeLine) => kind === 'loop' || kind === 'go' || kind === 'look';
 
 const CLOCKWISE: readonly Dir[] = ['up', 'right', 'down', 'left'];
 /** 글자를 치지 않고 누르기만 해서 고친다. 숫자는 하나씩 커지다가 1로, 방향은 시계 방향으로 돌아온다. */

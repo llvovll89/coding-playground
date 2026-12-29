@@ -10,6 +10,7 @@ import { addSolved, dayKey, isDay, readStamps, type Stamps } from './stamps';
 import { addLog, readLog, type DayLog } from './log';
 import { isPicture, MAX_PICTURES, NEW_PAPER, readPaper, type Paper } from './picture';
 import { isRestAfter } from './rest';
+import { QUIZ_OPENS_AFTER, QUIZZES, type Quiz, type QuizStage } from './quiz';
 import { PRACTICES, practicesFor, type InputKind } from './practice';
 
 export interface Progress extends Stamps {
@@ -46,6 +47,8 @@ export interface Progress extends Stamps {
   lessons: readonly Stage[];
   /** 진짜 코드에서 본 설명. 처음 만나는 것만 저절로 나온다. */
   codeStory: readonly StoryId[];
+  /** 푼 코드 문제. 지도의 별과 따로 모은다. */
+  quizzes: readonly string[];
   /** 단계마다 상장을 받은 날. */
   awards: Readonly<Partial<Record<AwardId, string>>>;
   /** 졸업할 때 푼 문제의 수. 아직이면 0. 나중에 문제가 늘어도 졸업장은 이 수로 남는다. */
@@ -61,7 +64,7 @@ export interface Progress extends Stamps {
 export type AwardId = Stage | 'all';
 export const NAME_MAX = 10;
 
-export const EMPTY: Progress = { input: null, done: [], unlockAll: false, muted: false, noRead: false, slow: false, restAfter: 15, photo: null, maps: [], pictures: [], paper: NEW_PAPER, surprises: 0, hat: 'sprout', color: 'pink', fails: {}, name: '', lessons: [], codeStory: [], awards: {}, graduated: 0, total: LEVELS.length, log: [], plan: null, day: '', solved: 0, stamps: [] };
+export const EMPTY: Progress = { input: null, done: [], unlockAll: false, muted: false, noRead: false, slow: false, restAfter: 15, photo: null, maps: [], pictures: [], paper: NEW_PAPER, surprises: 0, hat: 'sprout', color: 'pink', fails: {}, name: '', lessons: [], codeStory: [], quizzes: [], awards: {}, graduated: 0, total: LEVELS.length, log: [], plan: null, day: '', solved: 0, stamps: [] };
 export const PROGRESS_KEY = storageKey('progress-v1');
 /** 순서 별을 이만큼 모으면 길을 만들고 깜짝 문제를 풀 수 있다. */
 export const MAKE_OPENS_AFTER = 5;
@@ -104,6 +107,7 @@ export function parseProgress(raw: string | null): Progress {
     name: typeof v.name === 'string' ? v.name.slice(0, NAME_MAX) : '',
     lessons: Array.isArray(v.lessons) ? STAGES.map(({ id }) => id).filter(id => (v.lessons as unknown[]).includes(id)) : [],
     codeStory: Array.isArray(v.codeStory) ? STORY_IDS.filter(id => (v.codeStory as unknown[]).includes(id)) : [],
+    quizzes: Array.isArray(v.quizzes) ? QUIZZES.map(({ id }) => id).filter(id => (v.quizzes as unknown[]).includes(id)) : [],
     awards: v.awards && typeof v.awards === 'object' ? Object.fromEntries(Object.entries(v.awards).filter(([id, day]) => (id === 'all' || STAGES.some(stage => stage.id === id)) && isDay(day))) : {},
     graduated: readGraduated(v),
     total: LEVELS.length,
@@ -127,6 +131,13 @@ export function newAward(id: string, progress: Progress): AwardId | null {
   return !progress.awards[stage] && isStageDone(stage, progress) ? stage : canGraduate(progress) ? 'all' : null;
 }
 export const isMakeOpen = (progress: Progress) => progress.unlockAll || starsIn('seq', progress) >= MAKE_OPENS_AFTER;
+
+export const isQuizOpen = (stage: QuizStage, progress: Progress) => progress.unlockAll || starsIn(stage, progress) >= QUIZ_OPENS_AFTER;
+/** 열려 있고 아직 안 푼 코드 문제. after 다음부터 찾고, 뒤에 없으면 앞에서 찾는다. 모두 풀었으면 null. */
+export function nextQuiz(after: string | null, progress: Progress): Quiz | null {
+  const from = QUIZZES.findIndex(({ id }) => id === after) + 1;
+  return [...QUIZZES.slice(from), ...QUIZZES.slice(0, from)].find(({ id, stage }) => id !== after && !progress.quizzes.includes(id) && isQuizOpen(stage, progress)) ?? null;
+}
 
 export function isStageOpen(stage: Stage, progress: Progress): boolean {
   const { opens } = stageOf(stage);
@@ -183,6 +194,10 @@ export const progressStore = {
   finish(id: string) {
     const { done } = progressStore.get();
     if (!done.includes(id)) progressStore.set({ done: [...done, id] });
+  },
+  finishQuiz(id: string) {
+    const { quizzes } = progressStore.get();
+    if (!quizzes.includes(id)) progressStore.set({ quizzes: [...quizzes, id] });
   },
   /** 그림 설명을 봤다. 다음부터는 저절로 나오지 않는다. */
   learn(stage: Stage) {
