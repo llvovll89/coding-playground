@@ -26,7 +26,7 @@ const VIEWS = SAFARI ? [
   { name: 'tablet', width: 768, height: 1024, touch: true },
   { name: 'laptop', width: 1280, height: 800, touch: false },
   // 낮은 창에서 넘칠 수 있는 것은 줄이 많은 코드뿐이라 그 갈래만 본다.
-  { name: 'laptop-short', width: 1024, height: 640, touch: false, parts: ['realcode', 'newcode', 'turncode', 'find', 'quiz', 'morequiz', 'turnquiz', 'untilquiz'] },
+  { name: 'laptop-short', width: 1024, height: 640, touch: false, parts: ['realcode', 'applecode', 'newcode', 'turncode', 'find', 'quiz', 'morequiz', 'turnquiz', 'untilquiz'] },
 ];
 /** 지도에 놓인 문제들. 배우는 차례대로. */
 const LEVEL_IDS = Object.entries({ seq: 10, guess: 8, apple: 8, fix: 6, loop: 8, draw: 8, rule: 8, card: 8, turn: 8, spin: 8, until: 8, sense: 8 }).flatMap(([stage, count]) => Array.from({ length: count }, (_, i) => `${stage}-${i + 1}`));
@@ -37,7 +37,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 // 화면이나 갈래 이름을 주면 그것만 본다: npm run check:screens -- phone laptop offline
 const wanted = process.argv.slice(2);
 const views = VIEWS.filter((view, _, all) => !all.some(({ name }) => wanted.includes(name)) || wanted.includes(view.name));
-const PARTS = { lessons: '그림 설명', realcode: '진짜 코드', newcode: '만약에·내 카드 코드', turncode: '돌기·길 찾기 코드', find: '코딩 찾기', quiz: '코드 풀기', morequiz: '만약에·내 카드 코드 풀기', turnquiz: '돌기·빙글빙글 코드 풀기', untilquiz: '끝까지·길 찾기 코드 풀기', paint: '색칠 놀이', speed: '빠르기', rules: '만약에·깜짝·모자', advanced: '반복·만들기', cards: '내 카드·놀이·어른 화면', reading: '맞혀 보기·사과·도장', basic: '기본', together: '그리기·둘이서·상장', daily: '한 칸씩·오늘의 놀이·옮기기', graduate: '졸업', rest: '쉬는 시간·소식', kids: '함께 쓰는 아이', offline: '오프라인', oldDevice: '옛 기기' };
+const PARTS = { lessons: '그림 설명', realcode: '진짜 코드', applecode: '사과 모으기·고치기 코드', newcode: '만약에·내 카드 코드', turncode: '돌기·길 찾기 코드', find: '코딩 찾기', quiz: '코드 풀기', morequiz: '만약에·내 카드 코드 풀기', turnquiz: '돌기·빙글빙글 코드 풀기', untilquiz: '끝까지·길 찾기 코드 풀기', paint: '색칠 놀이', speed: '빠르기', rules: '만약에·깜짝·모자', advanced: '반복·만들기', cards: '내 카드·놀이·어른 화면', reading: '맞혀 보기·사과·도장', basic: '기본', together: '그리기·둘이서·상장', daily: '한 칸씩·오늘의 놀이·옮기기', graduate: '졸업', rest: '쉬는 시간·소식', kids: '함께 쓰는 아이', offline: '오프라인', oldDevice: '옛 기기' };
 // 오래 걸리는 갈래부터 늘어놓아야 마지막에 하나만 남아 기다리는 일이 없다. 오프라인은 화면 크기와 상관없어 한 번만 한다.
 const jobs = Object.keys(PARTS).filter((part, _, all) => !all.some(name => wanted.includes(name)) || wanted.includes(part)).flatMap(part => views.filter(view => (part !== 'offline' || view === views[0]) && (!view.parts || view.parts.includes(part))).map(view => ({ view, part })));
 
@@ -185,7 +185,7 @@ async function check({ name, width, height, touch }, part) {
   });
 
   /** 화면마다 여러 갈래를 따로 열어 동시에 돌린다. 저장소가 달라서 서로 영향을 주지 않는다. */
-  await { lessons, realcode, newcode, turncode, find, quiz, morequiz, turnquiz, untilquiz, paint, speed, basic, advanced, rules, reading, cards, together, daily, graduate, rest, kids, offline, oldDevice }[part]().catch(async error => { error.stack += `\n실패한 때: ${await scene()}`; throw error; });
+  await { lessons, realcode, applecode, newcode, turncode, find, quiz, morequiz, turnquiz, untilquiz, paint, speed, basic, advanced, rules, reading, cards, together, daily, graduate, rest, kids, offline, oldDevice }[part]().catch(async error => { error.stack += `\n실패한 때: ${await scene()}`; throw error; });
   assert.deepEqual(errors, []);
   assert.deepEqual([...hard], [], '누르기 어려운 단추');
   await context.close();
@@ -245,7 +245,7 @@ async function check({ name, width, height, touch }, part) {
 
   /** 진짜 코드 화면에서 함께 쓰는 것. */
   async function codeTools() {
-    await page.addInitScript(touch => { const key = 'kids-coding:progress-v1'; if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ input: touch ? 'touch' : 'mouse', unlockAll: true, lessons: ['seq', 'loop', 'draw', 'rule', 'card', 'turn', 'spin', 'until', 'sense'] })); }, touch);
+    await page.addInitScript(touch => { const key = 'kids-coding:progress-v1'; if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ input: touch ? 'touch' : 'mouse', unlockAll: true, lessons: ['seq', 'apple', 'fix', 'loop', 'draw', 'rule', 'card', 'turn', 'spin', 'until', 'sense'] })); }, touch);
     const lines = () => page.locator('.code li > code').allTextContents();
     const meanings = () => page.locator('.code-mean').allTextContents();
     const record = () => page.evaluate(() => { const { done, fails } = JSON.parse(localStorage.getItem('kids-coding:progress-v1')); return JSON.stringify({ done, fails }); });
@@ -331,6 +331,20 @@ async function check({ name, width, height, touch }, part) {
     await press(button('출발')); await says('기역을 그렸어'); assert.equal(await button('진짜 코드').count(), 0); assert.equal(await button('글로 보기').count(), 1);
     // 상장에서 코딩에서 쓰는 이름을 알려 준다
     await patchSaved({ done: LEVEL_IDS.filter(id => id.startsWith('loop')) }); await page.goto(`${base}#/award/loop`); await says('코딩에서는 ‘반복’'); await page.getByText('코딩에서 배운 것: 반복(되풀이하기)').waitFor(); await fits('반복 상장'); await page.screenshot({ path: `output/${name}-code-7-award.png`, fullPage: true });
+  }
+
+  async function applecode() {
+    const { lines, record, part, watch, open } = await codeTools();
+    // 사과 모으기: 줄을 바꿔 사과를 남기면 별을 지나도 그렇게 말한다
+    await open('apple-5', '사과 모으기 5', async () => { for (const name of ['오른쪽', '오른쪽', '오른쪽', '왼쪽', '왼쪽']) await card(name); }, 3); await shot('code-17-apple');
+    assert.deepEqual(await lines(), ['오른쪽()', '오른쪽()', '오른쪽()', '왼쪽()', '왼쪽()']); const before = await record();
+    const seen = watch(); await press(button('실행')); assert.deepEqual(await seen, { lit: [1, 2, 3, 4, 5], hidden: [] }, '사과 모으기: 지금 하는 줄이 안 보임'); await says('코드대로 별까지 갔어'); assert.equal(await page.locator('.apple').count(), 0); await fits('사과 모으기 코드 성공', true); await page.waitForTimeout(650);
+    for (const line of [2, 2, 3, 3]) await press(page.locator('.code li').nth(line).getByRole('button'));
+    assert.deepEqual(await lines(), ['오른쪽()', '오른쪽()', '왼쪽()', '오른쪽()', '왼쪽()']); await press(button('실행')); await says('사과가 아직 남아'); await fits('사과를 남긴 코드', true); assert.equal(await record(), before, '코드를 고쳤더니 기록이 바뀜'); await page.waitForTimeout(650);
+    // 고치기: 고친 카드가 코드로 나온다
+    await open('fix-2', '고치기 2', () => card('아래')); await shot('code-18-fix'); assert.deepEqual(await lines(), ['오른쪽()', '아래()', '아래()']); assert.equal(await part('아래').count(), 2);
+    await press(button('실행')); await says('코드대로 별까지 갔어'); await fits('고치기 코드 성공', true);
+    await patchSaved({ done: LEVEL_IDS.filter(id => id.startsWith('fix')) }); await page.goto(`${base}#/award/fix`); await says('코딩에서는 ‘디버깅’'); await page.getByText('코딩에서 배운 것: 디버깅(틀린 곳을 찾아 고치기)').waitFor(); await fits('고치기 상장'); await page.screenshot({ path: `output/${name}-code-19-award.png`, fullPage: true });
   }
 
   async function newcode() {

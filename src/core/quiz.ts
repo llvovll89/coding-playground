@@ -4,7 +4,7 @@ import { getLevel, type Level } from './levels';
 import { answerOf } from './puzzle';
 import type { Flower } from './rules';
 
-/** 진짜 코드가 있는 단계. 카드로 배운 것만 코드로 묻는다. */
+/** 코드 문제가 있는 단계. 카드로 배운 것만 코드로 묻는다. 사과 모으기와 고치기의 코드는 순서와 같아서 따로 두지 않는다. */
 export type QuizStage = 'seq' | 'loop' | 'rule' | 'card' | 'turn' | 'spin' | 'until' | 'sense';
 export const QUIZ_STAGES: readonly QuizStage[] = ['seq', 'loop', 'rule', 'card', 'turn', 'spin', 'until', 'sense'];
 /** 단계의 별을 이만큼 모으면 그 단계의 코드 문제가 열린다. */

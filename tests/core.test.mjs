@@ -992,7 +992,7 @@ const walked = ({ result, uses }) => result.path.filter((_, i) => !i || !uses[i 
 
 test('진짜 코드: 푼 카드와 똑같이 별까지 가고, 한 번만 하는 것에는 for를 쓰지 않는다', () => {
   const levels = LEVELS.filter(m.hasCode);
-  assert.deepEqual([...new Set(levels.map(l => l.stage))].sort(), ['card', 'loop', 'rule', 'sense', 'seq', 'spin', 'turn', 'until']);
+  assert.deepEqual([...new Set(levels.map(l => l.stage))].sort(), ['apple', 'card', 'fix', 'loop', 'rule', 'sense', 'seq', 'spin', 'turn', 'until']);
   for (const level of levels) {
     const plan = m.answerOf(level), code = m.toCode(level, plan), run = m.runCode(level.rows, code, level.face);
     assert.equal(run.end, 'win', level.id);
@@ -1016,6 +1016,25 @@ test('진짜 코드: 푼 카드와 똑같이 별까지 가고, 한 번만 하는
   assert.equal(python(['ifL', 'go'], [1, 1], 1, m.getLevel('sense-1')), 'while not 별():\n    if 막힘():\n        왼쪽돌기()\n    앞으로()');
   // 사과가 있는 길에서는 다 먹어야 별을 먹는다고 알려 준다
   assert.match(m.meaningOf(m.toCode(m.getLevel('until-5'), { program: ['go'], times: [1], loops: 1 })[0]), /사과/); assert.doesNotMatch(m.meaningOf(m.toCode(m.getLevel('until-1'), { program: ['go'], times: [1], loops: 1 })[0]), /사과/);
+});
+
+test('진짜 코드: 사과 모으기와 고치기도 어떤 카드를 놓아도 문제를 풀 때와 똑같이 간다', () => {
+  const ends = new Set();
+  for (const level of LEVELS.filter(l => l.stage === 'apple' || l.stage === 'fix')) {
+    let lists = [[]];
+    for (let size = 1; size <= level.slots; size++) {
+      lists = lists.flatMap(list => DIRS.map(card => [...list, card]));
+      for (const program of lists) {
+        const { path, end } = m.runProgram(level.rows, program), run = m.runCode(level.rows, m.toCode(level, { program, times: program.map(() => 1), loops: 1 }));
+        // 조합이 많아 글자로 견준다
+        if (JSON.stringify([run.path, run.end]) !== JSON.stringify([path, end.kind])) assert.fail(`${level.id} ${program}`);
+        ends.add(run.miss ?? run.end);
+      }
+    }
+    // 빈칸을 남기고는 풀리지 않으므로, 코드로 바꿀 때 빈칸은 없다
+    level.given?.forEach((card, i) => { if (card === null) assert.ok(lists.every(list => !m.wins(level.rows, list.slice(0, i))), `${level.id}: 빈칸 앞에서 풀림`); });
+  }
+  assert.deepEqual([...ends].sort(), ['apple', 'bump', 'short', 'win']);
 });
 
 test('진짜 코드: 돌기 단계들은 어떤 카드를 놓아도 문제를 풀 때와 똑같이 간다', () => {

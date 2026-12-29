@@ -29,12 +29,13 @@ export type CodeLine =
 export type Code = readonly CodeLine[];
 
 /** 진짜 코드를 보여 주는 단계. 나머지는 글로 보여 준다(blocks.ts). */
-const CODE_STAGES: readonly Level['stage'][] = ['seq', 'loop', 'rule', 'card', 'turn', 'spin', 'until', 'sense'];
+const CODE_STAGES: readonly Level['stage'][] = ['seq', 'apple', 'fix', 'loop', 'rule', 'card', 'turn', 'spin', 'until', 'sense'];
 export const hasCode = ({ stage }: Pick<Level, 'stage'>) => CODE_STAGES.includes(stage);
 
 /** 단계에서 배운 것을 코딩에서 부르는 이름. 상장을 받을 때 한 번 알려 준다. */
 export const CODING_WORD: Partial<Record<Stage, { name: string; what: string; say: string }>> = {
   seq: { name: '순차', what: '차례대로 하기', say: '차례대로 하는 걸 코딩에서는 ‘순차’라고 해.' },
+  fix: { name: '디버깅', what: '틀린 곳을 찾아 고치기', say: '틀린 곳을 찾아 고치는 걸 코딩에서는 ‘디버깅’이라고 해.' },
   loop: { name: '반복', what: '되풀이하기', say: '되풀이하는 걸 코딩에서는 ‘반복’이라고 해.' },
   rule: { name: '조건', what: '만약에', say: '‘만약에’를 코딩에서는 ‘조건’이라고 해.' },
   card: { name: '함수', what: '묶어서 이름 붙이기', say: '묶어서 이름 붙인 걸 코딩에서는 ‘함수’라고 해.' },
