@@ -4,7 +4,7 @@ import { loadBundle } from './bundle.mjs';
 
 const m = await loadBundle(`
   export * from './src/core/engine'; export * from './src/core/picture'; export * from './src/core/hint'; export * from './src/core/levels';
-  export * from './src/core/puzzle'; export * from './src/core/progress'; export * from './src/core/kids'; export * from './src/core/practice'; export * from './src/core/map'; export * from './src/core/repeat'; export * from './src/core/custom'; export * from './src/core/rules'; export * from './src/core/hats'; export * from './src/core/stamps'; export * from './src/core/guess'; export * from './src/core/mine'; export * from './src/core/daily'; export * from './src/core/backup'; export * from './src/core/turns'; export * from './src/core/blocks'; export * from './src/core/code'; export * from './src/core/colors'; export * from './src/core/rest'; export * from './src/core/log'; export * from './src/core/news'; export * from './src/core/lessons'; export * from './src/core/surprise'; export * from './src/core/pace';
+  export * from './src/core/puzzle'; export * from './src/core/progress'; export * from './src/core/kids'; export * from './src/core/practice'; export * from './src/core/map'; export * from './src/core/repeat'; export * from './src/core/custom'; export * from './src/core/rules'; export * from './src/core/hats'; export * from './src/core/stamps'; export * from './src/core/guess'; export * from './src/core/mine'; export * from './src/core/daily'; export * from './src/core/backup'; export * from './src/core/turns'; export * from './src/core/blocks'; export * from './src/core/code'; export * from './src/core/finds'; export * from './src/core/colors'; export * from './src/core/rest'; export * from './src/core/log'; export * from './src/core/news'; export * from './src/core/lessons'; export * from './src/core/surprise'; export * from './src/core/pace';
 `);
 const { LEVELS, DIRS } = m;
 /** 화살표 카드를 하나씩 놓는 문제. */
@@ -978,41 +978,86 @@ test('카드를 글로 쓴 것을 그대로 따라 하면 별에 닿는다', () 
 
 test('진짜 코드: 푼 카드와 똑같이 별까지 가고, 한 번만 하는 것에는 for를 쓰지 않는다', () => {
   const levels = LEVELS.filter(m.hasCode);
-  assert.deepEqual([...new Set(levels.map(l => l.stage))], ['seq', 'loop']);
+  assert.deepEqual([...new Set(levels.map(l => l.stage))].sort(), ['card', 'loop', 'rule', 'seq']);
   for (const level of levels) {
-    const plan = m.answerOf(level), code = m.toCode(plan), { result, steps } = m.runCode(level.rows, code);
-    assert.equal(result.end.kind, 'win', level.id);
-    assert.deepEqual(result.path, m.execute({ level, ...plan }).result.path, level.id);
-    assert.deepEqual(steps.map(step => code[step.chunk].dirs[step.at]), m.flatten(plan), level.id);
-    assert.ok(m.linesOf(code).length <= 6, `${level.id}: 코드가 여섯 줄을 넘음`);
-    assert.equal(m.pythonOf(code).split('\n').length, m.linesOf(code).length);
+    const plan = m.answerOf(level), code = m.toCode(level, plan), run = m.runCode(level.rows, code);
+    assert.equal(run.end, 'win', level.id);
+    assert.deepEqual(run.path, m.execute({ level, ...plan }).result.path, level.id);
+    assert.equal(run.dirs.length, run.path.length - 1); assert.equal(run.steps[run.steps.length - 1].at, run.path.length - 1);
+    assert.ok(code.length <= 9, `${level.id}: 코드가 아홉 줄을 넘음`);
+    // 안으로 들어간 줄은 언제나 콜론으로 끝난 줄 바로 아래에서 시작한다
+    code.forEach((line, i) => assert.equal(line.depth - (code[i - 1]?.depth ?? 0) > 0, i > 0 && m.textOf(code[i - 1]).endsWith(':'), `${level.id}: ${i}번째 줄의 들여쓰기`));
+    run.steps.forEach(({ line, around }) => around.forEach(at => assert.ok(m.textOf(code[at]).endsWith(':') || code[at].kind === 'call', `${level.id}: ${line}을 품은 줄`)));
   }
-  assert.equal(m.pythonOf(m.toCode({ program: ['down', 'right'], times: [3, 1], loops: 1 })), 'for i in range(3):\n    아래()\n오른쪽()');
-  assert.equal(m.pythonOf(m.toCode({ program: ['right', 'down'], times: [1, 1], loops: 3 })), 'for i in range(3):\n    오른쪽()\n    아래()');
+  const python = (program, times, loops = 1, level = {}) => m.pythonOf(m.toCode(level, { program, times, loops }));
+  assert.equal(python(['down', 'right'], [3, 1]), 'for i in range(3):\n    아래()\n오른쪽()');
+  assert.equal(python(['right', 'down'], [1, 1], 3), 'for i in range(3):\n    오른쪽()\n    아래()');
+  assert.equal(python(['me', 'up'], [1, 1], 1, { mine: { kind: 'use', cards: ['right', 'down'] } }), 'def 내카드():\n    오른쪽()\n    아래()\n내카드()\n위()');
+  assert.equal(python(['up'], [1], 1, { mine: { kind: 'make', cards: ['me', 'left', 'me'] } }), 'def 내카드():\n    위()\n내카드()\n왼쪽()\n내카드()');
+  // 비워 두고도 푼 꽃은 적지 않는다
+  assert.equal(python(['right', null, 'up'], [1, 1, 1], 1, { rules: ['r', 'b'] }), '보기("오른쪽")\nwhile not 별():\n    if 파란꽃():\n        보기("위")\n    앞으로()');
+});
+
+test('진짜 코드: 만약에와 내 카드는 어떤 카드를 놓아도 문제를 풀 때와 똑같이 간다', () => {
+  const END = { win: 'win', bump: 'bump', short: 'round' };
+  const all = (slots, cards) => Array.from({ length: slots }).reduce(lists => lists.flatMap(list => cards.map(card => [...list, card])), [[]]);
+  const ends = new Set();
+  for (const level of LEVELS.filter(l => l.stage === 'rule' || l.stage === 'card')) for (const program of all(level.slots, level.mine?.kind === 'use' ? [...DIRS, 'me'] : DIRS)) {
+    const { result } = level.rules ? m.runRules(level, program) : m.runMine(level, program), run = m.runCode(level.rows, m.toCode(level, { program, times: program.map(() => 1), loops: 1 }));
+    const label = `${level.id} ${program}`;
+    // 빙빙 돌 때는 문제보다 먼저 알아채기도 한다. 그때까지 간 길은 같다
+    assert.deepEqual(run.path, run.end === 'round' ? result.path.slice(0, run.path.length) : result.path, label); assert.equal(run.end, level.rules ? END[result.end.kind] : result.end.kind, label); ends.add(run.end);
+  }
+  assert.deepEqual([...ends].sort(), ['bump', 'round', 'short', 'win']);
 });
 
 test('진짜 코드: 누르면 그 줄만 바뀌고, 여러 번 누르면 처음으로 돌아온다', () => {
-  const code = m.toCode({ program: ['up', 'right'], times: [3, 1], loops: 1 });
-  const [loop, up] = m.linesOf(code);
-  const press = (line, times) => Array.from({ length: times }).reduce(now => m.changeLine(now, line), code);
-  assert.equal(m.pythonOf(press(loop, 1)), 'for i in range(4):\n    위()\n오른쪽()');
-  assert.equal(m.pythonOf(press(loop, 3)), 'for i in range(1):\n    위()\n오른쪽()', '한 번으로 줄여도 for는 남는다');
-  assert.deepEqual(press(loop, m.MAX_TIMES), code);
-  assert.equal(m.pythonOf(press(up, 1)), 'for i in range(3):\n    오른쪽()\n오른쪽()');
-  assert.deepEqual(press(up, DIRS.length), code);
+  const code = m.toCode({}, { program: ['up', 'right'], times: [3, 1], loops: 1 });
+  const press = (line, times, from = code) => Array.from({ length: times }).reduce(now => m.changeLine(now, line), from);
+  assert.equal(m.pythonOf(press(0, 1)), 'for i in range(4):\n    위()\n오른쪽()');
+  assert.equal(m.pythonOf(press(0, 3)), 'for i in range(1):\n    위()\n오른쪽()', '한 번으로 줄여도 for는 남는다');
+  assert.deepEqual(press(0, m.MAX_TIMES), code);
+  assert.equal(m.pythonOf(press(1, 1)), 'for i in range(3):\n    오른쪽()\n오른쪽()');
+  assert.deepEqual(press(1, DIRS.length), code);
+  // 보는 쪽도 바뀐다. 고칠 글자가 없는 줄은 그대로다
+  const rule = m.toCode({ rules: ['r'] }, { program: ['right', 'down'], times: [1, 1], loops: 1 });
+  assert.equal(m.textOf(press(3, 1, rule)[3]), '        보기("왼쪽")');
+  rule.forEach((line, i) => { if (!m.partsOf(line).value) assert.deepEqual(press(i, 1, rule), rule); });
 });
 
 test('진짜 코드: 끝난 까닭을 말하고, 화면에 있는 코드로만 설명한다', () => {
-  const rows = ['S..*'], words = times => m.codeEndWords(m.runCode(rows, [{ times, dirs: ['right'] }]));
+  const plan = (...program) => ({ program, times: program.map(() => 1), loops: 1 });
+  const rows = ['S..*'], words = times => m.codeEndWords(m.runCode(rows, m.toCode({}, { program: ['right'], times: [times], loops: 1 })));
   assert.match(words(3), /별까지 갔어/); assert.match(words(5), /여기서 멈췄어/); assert.match(words(2), /여기야/);
-  assert.match(m.codeEndWords(m.runCode(rows, [{ times: null, dirs: ['up'] }])), /막혔어/);
-  const story = (dir, times) => m.storyOf(m.toCode({ program: [dir], times: [times], loops: 1 }));
-  assert.deepEqual(story('right', 1).map(page => page.id), ['card', 'why', 'adult']);
-  assert.deepEqual(story('down', 4).map(page => page.id), m.STORY_IDS);
-  assert.deepEqual(story('down', 4)[1].rows.map(row => row.code), ['for i in range(4):', '    아래()']);
-  assert.deepEqual(story('left', 1)[1].rows.map(row => row.code), ['def 왼쪽():', '    지렁이.x -= 1']);
+  assert.match(m.codeEndWords(m.runCode(rows, m.toCode({}, plan('up')))), /막혔어/);
+  // 꽃 사이를 끝없이 오가면 멈춘다
+  assert.match(m.codeEndWords(m.runCode(['r.Sb*'], m.toCode({ rules: ['r', 'b'] }, plan('right', 'right', 'left')))), /빙빙/);
+  const story = (program, level = {}, times = 1) => m.storyOf(m.toCode(level, { ...plan(...program), times: program.map(() => times) }));
+  const ids = pages => pages.map(page => page.id);
+  const mine = { mine: { kind: 'use', cards: ['right', 'down'] } }, rules = { rules: ['r', 'b'] };
+  assert.deepEqual(ids(story(['right'])), ['card', 'why', 'adult']);
+  assert.deepEqual(ids(story(['down'], {}, 4)), ['card', 'loop', 'why', 'adult']);
+  assert.deepEqual(ids(story(['me'], mine)), ['card', 'mine', 'why', 'adult']);
+  assert.deepEqual(ids(story(['right', 'down', 'left'], rules)), ['look', 'until', 'if', 'adult']);
+  // 나올 수 있는 장은 모두 기록할 수 있어야 한다. 아니면 볼 때마다 다시 나온다
+  assert.deepEqual(m.STORY_IDS.filter(id => ![...story(['down'], {}, 4), ...story(['me'], mine), ...story(['right', 'down', 'left'], rules)].some(page => page.id === id)), []);
+  const codes = page => page.rows.map(row => row.code);
+  assert.deepEqual(codes(story(['down'], {}, 4)[1]), ['for i in range(4):', '    아래()']);
+  assert.deepEqual(codes(story(['left'])[1]), ['def 왼쪽():', '    지렁이.x -= 1']);
+  assert.deepEqual(codes(story(['right', 'down', 'left'], rules)[2]), ['if 빨간꽃():', '    보기("아래")']);
   assert.deepEqual(m.parseProgress('{"codeStory":["why","x","card","card"]}').codeStory, ['card', 'why']);
   assert.deepEqual(['{"codeStory":3}', '{}'].map(raw => m.parseProgress(raw).codeStory), [[], []]);
+});
+
+test('코딩 찾기: 물건이 하는 줄이 모두 있고, 배운 이름을 하나씩 알려 준다', () => {
+  assert.deepEqual(m.FINDS.map(({ say }) => say.match(/‘(.+)’/)?.[1]), ['순차', '반복', '조건', '함수', undefined]);
+  for (const find of m.FINDS) {
+    find.lines.forEach(({ depth, code }, i) => assert.equal(depth - (find.lines[i - 1]?.depth ?? 0) > 0, i > 0 && find.lines[i - 1].code.endsWith(':'), `${find.id}: ${code}의 들여쓰기`));
+    const used = new Set(find.runs.flatMap(({ steps }) => steps.flatMap(({ line }) => [line, ...m.aroundOf(find, line)])));
+    find.lines.forEach(({ code }, i) => assert.ok(used.has(i), `${find.id}: ${code}가 한 번도 빛나지 않음`));
+  }
+  const at = id => m.FINDS.find(find => find.id === id);
+  assert.deepEqual(m.aroundOf(at('robot'), 2), [1, 0]); assert.deepEqual(m.aroundOf(at('oven'), 2), [0, 4], '부른 줄도 함께 빛난다'); assert.deepEqual(m.aroundOf(at('washer'), 1), []);
 });
 
 test('색칠 놀이: 서 있는 칸을 칠하고 가고, 종이 끝에서는 칠하고 멈춘다', () => {

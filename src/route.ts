@@ -11,6 +11,7 @@ export const TODAY = '#/today';
 export const PAPER = '#/paper';
 export const PAINT = '#/paint';
 export const PLAYS = '#/plays';
+export const FIND = '#/find';
 export const learnHref = (stage: string) => `#/learn/${stage}`;
 /** 오늘의 놀이에서 연 문제. 풀고 나면 다음 문제 대신 오늘의 놀이로 돌아간다. */
 export const fromToday = (href: string) => `${href}/today`;
@@ -27,6 +28,11 @@ export function useRoute(): { page: string; id: string; today: boolean } {
   const [page = '', id = ''] = parts;
   return { page, id, today };
 }
+
+let cameFrom = '';
+window.addEventListener('hashchange', event => { cameFrom = new URL(event.oldURL).hash; });
+/** 앞 화면으로 돌아간다. 거기서 왔으면 정말 뒤로 가야, 같은 화면이 기록에 두 번 남지 않는다. */
+export const backTo = (href: string) => { if (cameFrom === href) window.history.back(); else replaceRoute(href); };
 
 /** 다음 문제로 갈 때는 기록을 바꿔 끼운다. 그래야 뒤로 가기 한 번에 홈으로 간다. */
 export const replaceRoute = (href: string) => window.location.replace(href);

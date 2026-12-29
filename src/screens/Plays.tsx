@@ -5,7 +5,7 @@ import { useSkyBar } from '../components/Scene';
 import { Hills, Landmarks } from '../components/Scenery';
 import { StarShape } from '../components/Stars';
 import { SKY } from '../core/world';
-import { MAKE, PAINT, PAIR, SURPRISE, TODAY } from '../route';
+import { FIND, MAKE, PAINT, PAIR, SURPRISE, TODAY } from '../route';
 
 /** 배우는 문제와 따로 하는 놀이. 지렁이 굴의 방마다 하나씩 있다. */
 const ROOMS: { id: string; name: string; href: string; scene: ReactNode }[] = [
@@ -14,6 +14,7 @@ const ROOMS: { id: string; name: string; href: string; scene: ReactNode }[] = [
   { id: 'paint', name: '색칠', href: PAINT, scene: <PaintScene /> },
   { id: 'surprise', name: '깜짝 문제', href: SURPRISE, scene: <SurpriseScene /> },
   { id: 'pair', name: '둘이서', href: PAIR, scene: <PairScene /> },
+  { id: 'find', name: '코딩 찾기', href: FIND, scene: <FindScene /> },
 ];
 
 /** 놀이방. 풀밭 아래 지렁이 굴을 반으로 자른 모습이다. */
@@ -97,6 +98,17 @@ function PairScene() {
       <path d="M0 84q80-10 160 0v16H0z" fill="#2f8ab3" />
       <g data-worm="lemon"><svg {...at(39, 34, 42)}><Worm className="size-full" /></svg></g><g data-worm="mint"><svg {...at(80, 34, 42)}><Worm className="size-full" /></svg></g>
       <Star {...at(50, 13, 20)} /><svg {...at(92, 13, 19)}><Apple className="size-full" /></svg>
+    </Art>
+  );
+}
+
+/** 신호등과, 그 속의 코드를 들여다보는 돋보기. 세운 휴대폰에서는 방이 낮고 넓어서 옆으로 늘어놓는다. */
+function FindScene() {
+  return (
+    <Art>
+      <path d="M0 76q80-10 160 0v24H0z" fill="#6b6480" /><path d="M10 84h140" stroke="#fff" strokeWidth="3" strokeDasharray="14 10" />
+      <path d="M49 76V48" stroke="#2b1b3d" strokeWidth="5" /><rect x="24" y="31" width="50" height="19" rx="9" fill="#2b1b3d" /><circle cx="34" cy="40.5" r="6" fill="#e8383f" /><circle cx="49" cy="40.5" r="6" fill="#ffd23f" /><circle cx="64" cy="40.5" r="6" fill="#45c463" />
+      <path d="M119 53l12 13" stroke="#7a4b3a" strokeWidth="7" strokeLinecap="round" /><circle cx="110" cy="43" r="14" fill="#e4f6ff" stroke="#2b1b3d" strokeWidth="5" /><path d="M106 38l-5 5 5 5M114 38l5 5-5 5" fill="none" stroke="#b05a00" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
     </Art>
   );
 }

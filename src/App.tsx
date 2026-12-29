@@ -6,6 +6,7 @@ import { diplomaCount, isLevelOpen, isMakeOpen, isStageDone, isStageOpen, progre
 import { useResting } from './rest';
 import { hrefFor, replaceRoute, useRoute } from './route';
 import { Award } from './screens/Award';
+import { Find } from './screens/Find';
 import { Grownup } from './screens/Grownup';
 import { Guess } from './screens/Guess';
 import { Home } from './screens/Home';
@@ -36,6 +37,7 @@ export default function App() {
   if (page === 'make' && isMakeOpen(progress)) return <Make key={id} id={id} />;
   if (page === 'paint' && isMakeOpen(progress)) return <Paint key={progressStore.swaps()} />;
   if (page === 'plays' && isMakeOpen(progress)) return <Plays />;
+  if (page === 'find' && isMakeOpen(progress)) return <Find />;
   if (page === 'today' && isMakeOpen(progress)) return <Today />;
   if (page === 'surprise' && isMakeOpen(progress)) return <Surprise key="alone" />;
   if (page === 'pair' && isMakeOpen(progress)) return <Surprise key="pair" pair />;
