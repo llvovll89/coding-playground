@@ -484,6 +484,43 @@ button.cell:active::before { filter: brightness(.94); }
 .block > ul { padding: 5px 0 5px 6px; }
 .block-start { --face: #8fe0a2; } .block-go { --face: #5fd3b4; } .block-turn { --face: #cbb2f7; } .block-loop { --face: #ff9db3; } .block-if { --face: #ffcb3d; } .block-mine { --face: #f0b4d3; }
 
+/* ---------- 진짜 코드 ---------- */
+/* 어른들이 쓰는 편집기처럼 어둡게 하고, 명령은 카드와 같은 색으로 칠해 어느 카드인지 알 수 있게 한다. */
+/* 낮은 화면에서 줄이 더 남았으면 그쪽 끝이 밝아진다. 끝까지 내리면 글과 함께 움직이는 앞의 두 겹이 가린다. */
+.code {
+  counter-reset: line; padding: 6px 0; border-radius: 20px; color: #fff; overflow-y: auto; overscroll-behavior: contain; user-select: none; -webkit-user-select: none;
+  background: linear-gradient(var(--ink) 40%, #2b1b3d00) top / 100% 36px no-repeat local, linear-gradient(#2b1b3d00, var(--ink) 60%) bottom / 100% 36px no-repeat local,
+    linear-gradient(#b391ef99, #b391ef00) top / 100% 14px no-repeat, linear-gradient(#b391ef00, #b391ef99) bottom / 100% 14px no-repeat, var(--ink);
+}
+.code li { counter-increment: line; display: flex; align-items: center; min-height: 40px; padding-right: 12px; border-left: 6px solid transparent; }
+.code li::before { content: counter(line); flex: none; width: 24px; padding-right: 8px; text-align: right; font-size: 13px; color: #a99bc4; }
+.code code, .code-notes dt { font-family: ui-monospace, Consolas, Menlo, 'KkomaGulja', 'Pretendard Variable', monospace; letter-spacing: 0; }
+.code code { flex: none; display: flex; align-items: center; font-size: 16px; white-space: pre; }
+.code .inside { padding-left: 28px; }
+.code-part { display: grid; place-items: center; min-width: 40px; height: 40px; }
+.code-part b { min-width: 40px; padding: 3px 7px; border-radius: 9px; background: var(--face); color: var(--ink); font-weight: 800; line-height: 1.4; text-align: center; }
+.code-part:focus-visible { outline-color: #fff; outline-offset: -2px; border-radius: 12px; }
+.card-times { --face: #ff9db3; }
+.code-mean { flex: 1; min-width: 0; padding-left: 8px; text-align: right; font-size: 14px; line-height: 1.3; color: #e4dbf2; }
+.code .around { border-color: #ff9db3; background: #ffffff14; }
+.code .now { border-color: var(--star); background: #ffffff33; }
+.code .now .code-mean { color: #fff; font-weight: 800; }
+.code .crashed { border-color: var(--stop); }
+.code-desk .say::after { display: none; }
+.code-notes dl { display: grid; gap: 10px; }
+.code-notes dt { width: fit-content; padding: 3px 10px; border-radius: 8px; background: var(--ink); color: #fff; font-size: 16px; }
+.code-notes dd { padding-top: 3px; }
+@media (min-width: 700px) and (min-height: 700px) { .code li { min-height: 48px; } .code code { font-size: 20px; } .code-mean { font-size: 17px; } }
+@media (max-height: 700px) and (orientation: portrait) {
+  .code-desk { gap: 8px; }
+  .code-desk .say { min-height: 58px; }
+  .code { max-height: 188px; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .code-desk { max-height: 100%; grid-template-rows: auto minmax(0, 1fr) auto; gap: 7px; }
+  .code-desk .say { min-height: 44px; }
+}
+
 /* '막히면' 카드로 푸는 길로 바꾸는 단추. 화면이 낮아도 이름을 남겨 무엇인지 알 수 있게 한다. */
 .sense-tool { flex: none; width: 84px; height: var(--tap); margin-left: 12px; }
 .sense-tool .card-name { display: block; }

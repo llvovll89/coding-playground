@@ -1,6 +1,7 @@
 import { useEffect, useReducer, useState } from 'react';
 import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/icons/ArrowCounterClockwise';
 import { BackspaceIcon } from '@phosphor-icons/react/dist/icons/Backspace';
+import { CodeIcon } from '@phosphor-icons/react/dist/icons/Code';
 import { ArrowFatRightIcon } from '@phosphor-icons/react/dist/icons/ArrowFatRight';
 import { PencilSimpleIcon } from '@phosphor-icons/react/dist/icons/PencilSimple';
 import { PlayIcon } from '@phosphor-icons/react/dist/icons/Play';
@@ -10,7 +11,7 @@ import { useAfterGo } from '../afterGo';
 import { useAfterSteps } from '../afterSteps';
 import { playNote, playSound } from '../audio/sound';
 import { BlocksRow } from '../components/BlocksRow';
-import { NewHat } from '../components/NewHat';
+import { NewHat, useGathered } from '../components/NewHat';
 import { Apple } from '../components/Character';
 import { Board } from '../components/Board';
 import { NextButton, SayBar, TopBar } from '../components/Chrome';
@@ -25,13 +26,16 @@ import { StepButton } from '../components/StepButton';
 import { TodayDots } from '../components/Stamp';
 import { FIRST_STEP_MS, LOOP_STEP_MS, pace, STEP_MS, untilStep } from '../core/pace';
 import { DIRS, lastFrame, startOf, type Turn, type Card, type Dir, type Program } from '../core/engine';
+import { hasCode } from '../core/code';
 import { SURPRISE_ITEM } from '../core/daily';
 import { levelName, type Level } from '../core/levels';
 import { isMakeOpen, progressStore, useProgress } from '../core/progress';
 import { WORLD_OF, type World } from '../core/world';
 import { MAKE, useRoute } from '../route';
 import { facing, startAngle, turnCards } from '../core/turns';
+import { ignorePresses } from '../ignorePresses';
 import { Lesson } from './Lesson';
+import { RealCode } from './RealCode';
 import { canShow, initPuzzle, puzzleReducer, TRY_AGAIN, YOUR_TURN } from '../core/puzzle';
 
 const KEY_DIR: Record<string, Dir> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
@@ -45,6 +49,8 @@ const TEAMS = ['별', '사과'];
 export function Puzzle({ level, surprise }: { level: Level; surprise?: { number: number; pair: boolean; world: World; onNext: () => void } }) {
   const [state, dispatch] = useReducer(puzzleReducer, level, initPuzzle);
   const [help, setHelp] = useState(false);
+  const [coding, setCoding] = useState(false);
+  const since = useGathered();
   const progress = useProgress();
   const { slow } = progress;
   const winWords = useWinWords(surprise?.pair ? '둘이서 해냈어! 별을 먹었어!' : state.say);
@@ -145,6 +151,8 @@ export function Puzzle({ level, surprise }: { level: Level; surprise?: { number:
 
   // 놓던 카드를 잃지 않도록 화면만 바꾼다.
   if (help && level.stage !== 'my' && level.stage !== 'new') return <Lesson stage={level.stage} onDone={() => setHelp(false)} />;
+  if (coding) return <RealCode level={level} plan={state} world={world} onDone={() => setCoding(false)} />;
+  const nextButton = surprise && !today ? <button type="button" className="big-button next-button" autoFocus onClick={surprise.onNext}>또 다른 길<ArrowFatRightIcon weight="fill" aria-hidden="true" /></button> : <NextButton id={level.id} />;
   return (
     <Scene world={world}>
       <TopBar title={title} stage={level.stage === 'my' || level.stage === 'new' ? undefined : level.stage} onHelp={level.stage === 'my' || level.stage === 'new' || running || won ? undefined : () => setHelp(true)}>
@@ -179,12 +187,13 @@ export function Puzzle({ level, surprise }: { level: Level; surprise?: { number:
           onSlot={index => { playSound('tap'); dispatch({ type: 'slot', index }); }}
           onUnloop={() => { playSound('remove'); dispatch({ type: 'unloop' }); }}
         />
-        <NewHat show={won} />
-        {won ? (
-          <BlocksRow level={level} plan={state}>
-            {surprise && !today ? <button type="button" className="big-button next-button" autoFocus onClick={surprise.onNext}>또 다른 길<ArrowFatRightIcon weight="fill" aria-hidden="true" /></button> : <NextButton id={level.id} />}
-          </BlocksRow>
-        ) : (
+        <NewHat show={won} since={since} />
+        {won ? (hasCode(level) ? (
+          <div className="flex gap-2">
+            <button type="button" className="big-button blocks-button" onClick={() => { playSound('pop'); ignorePresses(); setCoding(true); }}><CodeIcon weight="bold" aria-hidden="true" />진짜 코드</button>
+            {nextButton}
+          </div>
+        ) : <BlocksRow level={level} plan={state}>{nextButton}</BlocksRow>) : (
           <>
             <div className={`commands ${mine?.kind === 'use' ? 'with-me' : face ? 'with-turns' : ''}`}>
               {(mine?.kind === 'use' ? [...DIRS, 'me' as const] : face ? turnCards(level) : DIRS).map(card => <CommandCard key={card} card={card} inside={inside} disabled={running} glow={showCard && 'need' in hint && hint.need === card} pointed={guide === 'card' && card === 'right'} onPick={pick} />)}

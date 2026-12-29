@@ -7,6 +7,7 @@ import { useSkyBar } from '../components/Scene';
 import { MedalShape } from '../components/Medal';
 import { StampShape } from '../components/Stamp';
 import { StarShape } from '../components/Stars';
+import { CODING_WORD } from '../core/code';
 import { levelsOf, stageOf } from '../core/levels';
 import { canGraduate, diplomaCount, NAME_MAX, progressStore, useProgress, type AwardId } from '../core/progress';
 import { WORLD_OF } from '../core/world';
@@ -21,6 +22,7 @@ export function Award({ stage }: { stage: AwardId }) {
   const all = stage === 'all';
   useSkyBar(all ? 'castle' : WORLD_OF[stage]);
   const title = `${all ? '꼬마 코딩' : stageOf(stage).name} 박사`;
+  const word = all ? undefined : CODING_WORD[stage];
   const day = awards[stage];
   const { today } = useRoute();
   // 마지막 단계의 상장을 받고 나면 이어서 졸업장을 받는다.
@@ -46,11 +48,12 @@ export function Award({ stage }: { stage: AwardId }) {
           <input value={name} maxLength={NAME_MAX} placeholder="이름을 써 봐!" autoComplete="off" onChange={event => progressStore.set({ name: event.target.value })} />
         </label>
         <p>위 어린이는 {all ? '꼬마 코딩의' : stageOf(stage).name} 문제 {all ? diplomaCount(progress) : levelsOf(stage).length}개를<br />모두 풀었기에 이 {all ? '졸업장' : '상장'}을 줍니다.</p>
+        {word && <p>코딩에서 배운 것: <b>{word.name}</b>({word.what})</p>}
         <p className="paper-day">{day && dateWords(day)}</p>
         <div className="paper-sign"><Character className="size-14" mood="yum" /><b>꼬마 코딩</b><StampShape className="size-14" /></div>
       </article>
       <div className="desk award-desk">
-        <SayBar text={all ? `우아, 끝까지 해냈어! 이제 ${title}야!` : `축하해! ${title}가 됐어!`} />
+        <SayBar text={all ? `우아, 끝까지 해냈어! 이제 ${title}야!` : `축하해! ${title}가 됐어!${word ? ` ${word.say}` : ''}`} />
         <div className="flex gap-2">
           <button type="button" className="big-button quiet-button" onClick={() => { if (ready()) window.print(); }}><PrinterIcon weight="fill" aria-hidden="true" />종이로 뽑기</button>
           <a href={back} className="big-button next-button" onClick={event => { event.preventDefault(); if (ready()) replaceRoute(back); }}>{graduate ? '졸업장 받기' : today ? '다음' : <><HouseIcon weight="fill" aria-hidden="true" />지도로</>}</a>

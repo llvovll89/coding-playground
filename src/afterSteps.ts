@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, type MouseEvent } from 'react';
 
 /**
  * '한 칸씩'을 누르려는 순간 실행이 끝나면, 같은 자리에 생긴 '빼기'나 '다음'이 눌린다.
- * 끝난 직후의 '빼기'와 '글로 보기'는 늘 버리고, 한 칸씩 보며 빠르게 누르던 중이었으면 '다음'까지 버린다.
+ * 끝난 직후의 '빼기'와 '글로 보기', '진짜 코드'는 늘 버리고, 한 칸씩 보며 빠르게 누르던 중이었으면 '다음'까지 버린다.
  * 조작판의 onClickCapture에 넣는다.
  */
 export function useAfterSteps(running: boolean, manual: boolean) {
