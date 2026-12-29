@@ -4,7 +4,7 @@ import { loadBundle } from './bundle.mjs';
 
 const m = await loadBundle(`
   export * from './src/core/engine'; export * from './src/core/picture'; export * from './src/core/hint'; export * from './src/core/levels';
-  export * from './src/core/puzzle'; export * from './src/core/progress'; export * from './src/core/kids'; export * from './src/core/practice'; export * from './src/core/map'; export * from './src/core/repeat'; export * from './src/core/custom'; export * from './src/core/rules'; export * from './src/core/hats'; export * from './src/core/stamps'; export * from './src/core/guess'; export * from './src/core/mine'; export * from './src/core/daily'; export * from './src/core/backup'; export * from './src/core/turns'; export * from './src/core/blocks'; export * from './src/core/code'; export * from './src/core/finds'; export * from './src/core/quiz'; export * from './src/core/colors'; export * from './src/core/rest'; export * from './src/core/log'; export * from './src/core/news'; export * from './src/core/lessons'; export * from './src/core/surprise'; export * from './src/core/pace';
+  export * from './src/core/puzzle'; export * from './src/core/progress'; export * from './src/core/kids'; export * from './src/core/practice'; export * from './src/core/map'; export * from './src/core/repeat'; export * from './src/core/custom'; export * from './src/core/rules'; export * from './src/core/hats'; export * from './src/core/stamps'; export * from './src/core/guess'; export * from './src/core/mine'; export * from './src/core/daily'; export * from './src/core/backup'; export * from './src/core/turns'; export * from './src/core/blocks'; export * from './src/core/code'; export * from './src/core/finds'; export * from './src/core/quiz'; export * from './src/core/write'; export * from './src/core/colors'; export * from './src/core/rest'; export * from './src/core/log'; export * from './src/core/news'; export * from './src/core/lessons'; export * from './src/core/surprise'; export * from './src/core/pace';
 `);
 const { LEVELS, DIRS } = m;
 /** 화살표 카드를 하나씩 놓는 문제. */
@@ -1206,6 +1206,117 @@ test('코드 풀기: 카드로 배운 단계만큼 열리고, 푼 것은 별과 
   assert.deepEqual(m.parseProgress('{"quizzes":["loop-2","x","seq-1","seq-1"]}').quizzes, ['seq-1', 'loop-2']); assert.deepEqual(['{"quizzes":7}', '{}'].map(raw => m.parseProgress(raw).quizzes), [[], []]);
   // 그 단계에서 처음 나오는 문법을 모두 풀어 준다
   assert.deepEqual(m.QUIZ_STAGES.map(stage => m.quizStory({ stage }).map(page => page.id).join()), ['card,why,adult', 'card,loop,why,adult', 'look,until,if,adult', 'card,mine,why,adult', 'card,turn,adult', 'card,turn,loop,adult', 'card,turn,until,adult', 'card,turn,until,wall,adult']);
+});
+
+const writeRun = state => {
+  let now = m.writeReducer(state, { type: 'go' });
+  for (let i = 0; now.phase === 'running'; i++) { assert.ok(i < 80, '실행이 끝나야 한다'); now = m.writeReducer(now, { type: 'tick' }); }
+  return now;
+};
+const writing = id => m.initWrite(m.WRITES.find(write => write.id === id));
+const put = piece => ({ type: 'put', piece }), OUT = { type: 'out' }, BACK = { type: 'remove' };
+const wrote = (state, ...actions) => actions.reduce(m.writeReducer, state);
+/** 반짝이는 것을 누른다. */
+const obey = (state, { line, press }) => m.writeReducer(state, line !== null ? { type: 'change', line } : press === 'out' || press === 'remove' ? { type: press } : put(press));
+
+test('코드 만들기: 정한 줄 수 안에서 풀리고, 배울 것을 쓰지 않으면 풀리지 않는다', () => {
+  assert.deepEqual(m.WRITES.map(({ id }) => id), [1, 2, 3, 4, 5, 6, 7, 8].map(n => `write-${n}`));
+  /** 놓을 수 있는 모든 코드. for 바로 아래에는 꼭 속이 있고, for로 끝나지 않는다. */
+  function* all(max, loops, code = []) {
+    const last = code.at(-1);
+    if (last && last.kind !== 'loop') yield code;
+    if (code.length === max) return;
+    for (const depth of !last ? [0] : last.kind === 'loop' ? [last.depth + 1] : Array.from({ length: last.depth + 1 }, (_, i) => i)) {
+      for (const dir of DIRS) yield* all(max, loops, [...code, { kind: 'go', dir, depth }]);
+      if (loops && depth < 2) for (const times of [1, 2, 3, 4, 5]) yield* all(max, loops, [...code, { kind: 'loop', times, depth }]);
+    }
+  }
+  const uses = { 'write-6': 'tail', 'write-7': 'tail', 'write-8': 'nested' };
+  for (const { id, rows, code, loops } of m.WRITES) {
+    assert.ok(rows.every(row => row.length === rows[0].length), id);
+    const run = m.runCode(rows, code); assert.equal(run.end, 'win', id); assert.ok(!run.cut, `${id}: 별에 닿고도 줄이 남음`);
+    const wins = [...all(code.length, loops)].filter(code => m.runCode(rows, code).end === 'win');
+    assert.ok(wins.length, id);
+    if (loops) assert.ok(wins.every(code => code.some(({ kind }) => kind === 'loop')), `${id}: for 없이 풀림`);
+    if (uses[id] === 'tail') assert.ok(wins.every(code => code.some(({ kind, depth }, i) => kind === 'go' && !depth && code.slice(0, i).some(line => line.kind === 'loop'))), `${id}: 되풀이 뒤의 한 줄 없이 풀림`);
+    if (uses[id] === 'nested') assert.ok(wins.every(code => code.some(({ kind, depth }) => kind === 'loop' && depth)), `${id}: 되풀이 속 되풀이 없이 풀림`);
+  }
+});
+
+test('코드 만들기: 어떻게 눌러도 for 속이 비지 않고, 반짝이는 것만 따라가면 풀린다', () => {
+  for (const write of m.WRITES) {
+    const key = ({ code, depth }) => `${depth}\n${m.pythonOf(code)}`, first = m.initWrite(write), seen = new Set([key(first)]), queue = [first];
+    while (queue.length) {
+      const state = queue.pop(), { code } = state, label = `${write.id}\n${m.pythonOf(code)}`;
+      assert.ok(code.length <= write.code.length, label);
+      assert.ok(code.every((line, i) => line.kind !== 'loop' || i === code.length - 1 || code[i + 1].depth === line.depth + 1), `속이 빈 for: ${label}`);
+      assert.equal(m.writeReducer(state, { type: 'go' }).phase, code.length && code.at(-1).kind !== 'loop' ? 'running' : 'edit', label);
+      let now = { ...state, misses: 3 };
+      for (let i = 0; ; i++) {
+        const hint = m.writeHint(now); if (hint.press === 'go') break;
+        assert.ok(i < 40, `도움이 끝나지 않음: ${label}`); const next = obey(now, hint);
+        assert.notEqual(key(next), key(now), `반짝이는 것이 눌리지 않음: ${label}`); now = next;
+      }
+      assert.equal(m.runCode(write.rows, now.code).end, 'win', label);
+      for (const action of [...DIRS.map(put), put('loop'), OUT, BACK, ...code.map((_, line) => ({ type: 'change', line }))]) { const next = m.writeReducer(state, action); if (!seen.has(key(next))) { seen.add(key(next)); queue.push(next); } }
+    }
+  }
+});
+
+test('코드 만들기: 놓기, 밖으로, 빼기와 누를 수 없는 까닭', () => {
+  const text = state => m.pythonOf(state.code), start = writing('write-6');
+  assert.equal(start.say, start.write.say); assert.match(m.writeReducer(start, { type: 'go' }).say, /먼저 아래에서/); assert.match(m.writeReducer(start, OUT).say, /맨 바깥/); assert.equal(m.writeReducer(start, BACK).code.length, 0);
+  const loop = wrote(start, put('loop')); assert.equal(text(loop), 'for i in range(2):'); assert.equal(loop.depth, 1);
+  assert.match(m.writeReducer(loop, { type: 'go' }).say, /할 일을 넣어 줘/); assert.match(m.writeReducer(loop, OUT).say, /할 일을 먼저/); assert.equal(m.writeReducer(loop, OUT).depth, 1);
+  // 숫자를 바꾼 뒤에도 빼기는 자리부터 되돌리고, 줄은 그다음에 뺀다
+  const out = wrote(loop, put('right'), OUT, { type: 'change', line: 0 }); assert.equal(out.depth, 0); assert.equal(text(out), 'for i in range(3):\n    오른쪽()');
+  const inside = m.writeReducer(out, BACK); assert.equal(text(inside), text(out)); assert.equal(inside.depth, 1); assert.equal(text(m.writeReducer(inside, BACK)), 'for i in range(3):');
+  // 작은 화면에서 보여 줄 줄: 값을 바꾸는 동안에는 그 줄에 머물고, 그 밖에는 놓을 자리로 간다
+  assert.deepEqual([start, loop, out, inside].map(m.lineInView), [0, 1, 0, 2]); assert.equal(m.lineInView(writeRun(out)), 0);
+  // 꽉 차면 무엇을 눌러도 그대로고, 마지막 자리에는 for를 놓을 수 없다
+  assert.match(m.writeReducer(wrote(start, put('up'), put('up')), put('loop')).say, /안에 넣을 자리/);
+  const full = m.writeReducer(out, put('down')); assert.equal(text(full), 'for i in range(3):\n    오른쪽()\n아래()');
+  for (const action of [put('up'), put('loop'), OUT]) { const next = m.writeReducer(full, action); assert.equal(next.code, full.code); assert.equal(next.depth, full.depth); assert.match(next.say, /꽉 찼어/); }
+  assert.equal(m.lineInView(full), 2); assert.equal(writeRun(full).phase, 'won');
+  assert.match(m.writeReducer(wrote(writing('write-8'), put('loop'), put('loop')), put('loop')).say, /더 안으로/);
+  // 순서 문제에는 for와 밖으로가 없다
+  assert.equal(wrote(writing('write-1'), put('loop')).code.length, 0);
+  // 예시 답과 달라도 별까지 가면 맞다
+  assert.equal(writeRun(wrote(writing('write-4'), put('loop'), { type: 'change', line: 0 }, { type: 'change', line: 0 }, put('down'), put('right'))).phase, 'won');
+});
+
+test('코드 만들기: 되풀이 속 되풀이에서 횟수는 세고 있는 줄에만 말한다', () => {
+  const { rows, code } = m.WRITES.find(({ id }) => id === 'write-8'), { steps } = m.runCode(rows, code);
+  assert.deepEqual(steps.map(step => [m.countingLoop(code, step), step.nth]), [[1, 1], [1, 2], [1, 3], [0, 1], [1, 1], [1, 2], [1, 3], [0, 2]]);
+  for (const level of LEVELS.filter(m.hasCode)) { const code = m.toCode(level, m.answerOf(level)); for (const step of m.runCode(level.rows, code, level.face).steps) { const line = m.countingLoop(code, step); assert.equal(line, step.around.find(i => code[i].kind === 'loop') ?? null, `${level.id}: 겹치지 않은 되풀이는 전과 같다`); if (line !== null) assert.ok(step.nth <= code[line].times, level.id); } }
+});
+
+test('코드 만들기: 도움이 켜져도 값을 바꾸는 동안에는 그 줄에 머문다', () => {
+  let state = wrote(writing('write-5'), put('loop'), put('right'), OUT, put('loop'), put('down'));
+  for (let i = 0; i < 3; i++) state = writeRun(state);
+  assert.equal(m.writeHint(state).line, 0);
+  state = m.writeReducer(state, { type: 'change', line: 0 }); assert.equal(m.writeHint(state).line, 2); assert.equal(m.lineInView(state), 0);
+  assert.equal(m.lineInView({ ...state, touched: null }), 2, '손을 멈추면 반짝이는 줄을 보여 준다');
+});
+
+test('코드 만들기: 틀릴수록 자세히 알려 주고, 멈춤은 첫걸음 뒤에만 받는다', () => {
+  let state = wrote(writing('write-3'), put('loop'), put('right')); const seen = [];
+  for (let i = 0; i < 3; i++) { state = writeRun(state); assert.equal(state.phase, 'missed'); assert.equal(state.code.length, 2, '놓은 코드가 남는다'); seen.push([state.say, m.writeHint(state)]); }
+  assert.match(seen[0][0], /별까지 못 갔어/); assert.match(seen[1][0], /숫자/); assert.match(seen[2][0], /반짝이는/);
+  assert.deepEqual(seen.map(([, hint]) => hint), [{ line: null, press: null }, { line: null, press: null }, { line: 0, press: null }]);
+  assert.match(writeRun(wrote(writing('write-1'), put('left'))).say, /쿵/);
+  const running = m.writeReducer(state, { type: 'go' }); assert.equal(running.phase, 'running');
+  assert.equal(m.writeReducer(running, { type: 'stop' }), running); assert.equal(m.writeReducer(running, put('up')), running);
+  const stopped = wrote(running, { type: 'tick' }, { type: 'stop' }); assert.equal(stopped.phase, 'edit'); assert.equal(stopped.code, state.code);
+});
+
+test('코드 만들기: 반복 별을 모으면 열리고, 푼 것은 코드 풀기와 따로 모은다', () => {
+  const at = patch => ({ ...m.EMPTY, ...patch }), loops = n => at({ done: m.levelsOf('loop').slice(0, n).map(level => level.id) });
+  assert.ok(!m.isWriteOpen(loops(2)) && m.isWriteOpen(loops(3)) && m.isWriteOpen(at({ unlockAll: true })));
+  assert.equal(m.nextWrite(null, loops(2)), null); assert.equal(m.nextWrite(null, loops(3)).id, 'write-1'); assert.equal(m.nextWrite('write-8', loops(3)).id, 'write-1');
+  assert.equal(m.nextWrite('write-1', at({ ...loops(3), writes: ['write-2'] })).id, 'write-3'); assert.equal(m.nextWrite('write-8', at({ ...loops(3), writes: m.WRITES.map(({ id }) => id) })), null);
+  const read = m.parseProgress('{"quizzes":["seq-1"],"writes":["write-3","x","seq-1","write-1","write-1"]}'); assert.deepEqual(read.writes, ['write-1', 'write-3']); assert.deepEqual(read.quizzes, ['seq-1']);
+  assert.deepEqual(['{"writes":7,"quizzes":["seq-1"]}', '{"quizzes":["seq-1"]}'].map(raw => { const { writes, quizzes } = m.parseProgress(raw); return [writes, quizzes]; }), [[[], ['seq-1']], [[], ['seq-1']]]);
 });
 
 test('색칠 놀이: 서 있는 칸을 칠하고 가고, 종이 끝에서는 칠하고 멈춘다', () => {

@@ -26,7 +26,7 @@ const VIEWS = SAFARI ? [
   { name: 'tablet', width: 768, height: 1024, touch: true },
   { name: 'laptop', width: 1280, height: 800, touch: false },
   // 낮은 창에서 넘칠 수 있는 것은 줄이 많은 코드뿐이라 그 갈래만 본다.
-  { name: 'laptop-short', width: 1024, height: 640, touch: false, parts: ['realcode', 'applecode', 'drawcode', 'newcode', 'turncode', 'find', 'quiz', 'morequiz', 'turnquiz', 'untilquiz'] },
+  { name: 'laptop-short', width: 1024, height: 640, touch: false, parts: ['realcode', 'applecode', 'drawcode', 'newcode', 'turncode', 'find', 'quiz', 'morequiz', 'turnquiz', 'untilquiz', 'writecode', 'writeout'] },
 ];
 /** 지도에 놓인 문제들. 배우는 차례대로. */
 const LEVEL_IDS = Object.entries({ seq: 10, guess: 8, apple: 8, fix: 6, loop: 8, draw: 8, rule: 8, card: 8, turn: 8, spin: 8, until: 8, sense: 8 }).flatMap(([stage, count]) => Array.from({ length: count }, (_, i) => `${stage}-${i + 1}`));
@@ -37,7 +37,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 // 화면이나 갈래 이름을 주면 그것만 본다: npm run check:screens -- phone laptop offline
 const wanted = process.argv.slice(2);
 const views = VIEWS.filter((view, _, all) => !all.some(({ name }) => wanted.includes(name)) || wanted.includes(view.name));
-const PARTS = { lessons: '그림 설명', realcode: '진짜 코드', applecode: '사과 모으기·고치기 코드', drawcode: '그리기 코드', newcode: '만약에·내 카드 코드', turncode: '돌기·길 찾기 코드', find: '코딩 찾기', quiz: '코드 풀기', morequiz: '만약에·내 카드 코드 풀기', turnquiz: '돌기·빙글빙글 코드 풀기', untilquiz: '끝까지·길 찾기 코드 풀기', paint: '색칠 놀이', speed: '빠르기', rules: '만약에·깜짝·모자', advanced: '반복·만들기', cards: '내 카드·놀이·어른 화면', reading: '맞혀 보기·사과·도장', basic: '기본', together: '그리기·둘이서·상장', daily: '한 칸씩·오늘의 놀이·옮기기', graduate: '졸업', rest: '쉬는 시간·소식', kids: '함께 쓰는 아이', offline: '오프라인', oldDevice: '옛 기기' };
+const PARTS = { lessons: '그림 설명', realcode: '진짜 코드', applecode: '사과 모으기·고치기 코드', drawcode: '그리기 코드', newcode: '만약에·내 카드 코드', turncode: '돌기·길 찾기 코드', find: '코딩 찾기', quiz: '코드 풀기', morequiz: '만약에·내 카드 코드 풀기', turnquiz: '돌기·빙글빙글 코드 풀기', untilquiz: '끝까지·길 찾기 코드 풀기', writecode: '코드 만들기', writeout: '코드 만들기의 밖으로', paint: '색칠 놀이', speed: '빠르기', rules: '만약에·깜짝·모자', advanced: '반복·만들기', cards: '내 카드·놀이·어른 화면', reading: '맞혀 보기·사과·도장', basic: '기본', together: '그리기·둘이서·상장', daily: '한 칸씩·오늘의 놀이·옮기기', graduate: '졸업', rest: '쉬는 시간·소식', kids: '함께 쓰는 아이', offline: '오프라인', oldDevice: '옛 기기' };
 // 오래 걸리는 갈래부터 늘어놓아야 마지막에 하나만 남아 기다리는 일이 없다. 오프라인은 화면 크기와 상관없어 한 번만 한다.
 const jobs = Object.keys(PARTS).filter((part, _, all) => !all.some(name => wanted.includes(name)) || wanted.includes(part)).flatMap(part => views.filter(view => (part !== 'offline' || view === views[0]) && (!view.parts || view.parts.includes(part))).map(view => ({ view, part })));
 
@@ -185,7 +185,7 @@ async function check({ name, width, height, touch }, part) {
   });
 
   /** 화면마다 여러 갈래를 따로 열어 동시에 돌린다. 저장소가 달라서 서로 영향을 주지 않는다. */
-  await { lessons, realcode, applecode, drawcode, newcode, turncode, find, quiz, morequiz, turnquiz, untilquiz, paint, speed, basic, advanced, rules, reading, cards, together, daily, graduate, rest, kids, offline, oldDevice }[part]().catch(async error => { error.stack += `\n실패한 때: ${await scene()}`; throw error; });
+  await { lessons, realcode, applecode, drawcode, newcode, turncode, find, quiz, morequiz, turnquiz, untilquiz, writecode, writeout, paint, speed, basic, advanced, rules, reading, cards, together, daily, graduate, rest, kids, offline, oldDevice }[part]().catch(async error => { error.stack += `\n실패한 때: ${await scene()}`; throw error; });
   assert.deepEqual(errors, []);
   assert.deepEqual([...hard], [], '누르기 어려운 단추');
   await context.close();
@@ -406,7 +406,7 @@ async function check({ name, width, height, touch }, part) {
       await page.emulateMedia({ reducedMotion: 'reduce' }); assert.notEqual(await page.evaluate(() => getComputedStyle(document.querySelector('.hinted b')).boxShadow), 'none', `${label}: 움직임을 줄이면 표시가 없음`); await page.emulateMedia({ reducedMotion: null });
     };
     /** 번호와 이름표가 제 줄 안에 있고, 서로 겹치지 않는다. */
-    const listed = async label => { await fits(label); assert.deepEqual(await page.evaluate(() => {
+    const listed = async label => { await fits(label); assert.ok(await page.evaluate(() => document.querySelector('.world').getBoundingClientRect().bottom + scrollY >= document.documentElement.scrollHeight - 1), `${label}: 배경이 목록보다 짧음`); assert.deepEqual(await page.evaluate(() => {
       const inside = (a, b) => a.left >= b.left && a.right <= b.right && a.top >= b.top && a.bottom <= b.bottom, over = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
       const rows = [...document.querySelectorAll('.quiz-list li')].map(li => ({ li: li.getBoundingClientRect(), items: [...li.querySelectorAll('b, a, .quiz-lock')].map(el => ({ name: `${li.textContent}|${el.textContent}`, box: el.getBoundingClientRect() })) }));
       return rows.flatMap(({ li, items }) => items.filter(({ box }, i) => !inside(box, li) || items.some((other, j) => j > i && over(box, other.box))).map(({ name }) => name));
@@ -426,7 +426,7 @@ async function check({ name, width, height, touch }, part) {
     const { saved, calm, cell, run, change, at, next, listed, pointed } = await quizTools();
 
     await page.goto(`${base}#/`); await press(page.getByRole('link', { name: '놀이방' })); await press(page.getByRole('link', { name: '코드 풀기' })); await page.getByRole('heading', { name: '코드 풀기' }).waitFor(); await listed('코드 풀기 목록'); await shot('quiz-list');
-    assert.equal(await page.locator('.quiz-row a').count(), 8); assert.equal(await page.getByText('별 3개 더!').count(), 6);
+    assert.equal(await page.locator('.quiz-row a').count(), 16, '순서와 반복 네 개씩, 코드 만들기 여덟 개'); assert.equal(await page.getByText('별 3개 더!').count(), 6);
     await press(page.getByRole('link', { name: '순서 코드 1' })); await at('순서 코드 1', 'seq-1');
     // 맞히기: 별을 놓아야 실행되고, 틀리면 옮겨서 다시 한다
     await press(button('실행')); await says('먼저 별을'); await cell(1, 1); await run('여기까지 왔네'); await fits('틀린 맞히기', true); await shot('quiz-seq-1-miss'); await cell(2, 3); await run('딱 맞혔어'); await fits('맞힌 코드', true); await shot('quiz-seq-1-won'); await next();
@@ -477,6 +477,62 @@ async function check({ name, width, height, touch }, part) {
       ['sense-1', '길 찾기 코드 1', 'pick', '오른쪽돌기'], ['sense-2', '길 찾기 코드 2', 'fix', 2, 2], ['sense-3', '길 찾기 코드 3', 'pick', '앞으로'], ['sense-4', '길 찾기 코드 4', 'fix', 4, 2],
     ]);
     await press(button('목록으로')); await says('다 풀었어'); assert.equal((await saved()).quizzes.length, 32); await listed('다 푼 목록'); await shot('quiz-list-all');
+  }
+
+  /** 코드 만들기: 빈 화면에 한 줄씩 놓아 푼다. */
+  async function writeTools() {
+    const tools = await quizTools(), { calm, change } = tools;
+    /** 코드 칸에 이 줄이 다 보인다. */
+    const shown = async (selector, label) => assert.ok(await page.evaluate(selector => { const li = document.querySelector(selector)?.getBoundingClientRect(), box = document.querySelector('.code').getBoundingClientRect(); return !!li && li.top >= box.top - 1 && li.bottom <= box.bottom + 1; }, selector), `${label}: ${selector}가 안 보임`);
+    const lines = () => page.locator('.code li:not(.code-next)').evaluateAll(all => all.map(li => '    '.repeat(li.style.getPropertyValue('--depth')) + li.querySelector('code').textContent));
+    /** 흐린 단추를 눌러 까닭을 듣는다. 그냥 누르면 켜질 때까지 기다린다. */
+    const dim = async (name, words) => { assert.equal(await button(name).getAttribute('aria-disabled'), 'true', name); await (touch ? button(name).tap({ force: true }) : button(name).click({ force: true })); await says(words); };
+    /** 낱말은 단추 이름, 숫자는 그 줄의 값을 한 번 바꾸기. */
+    const write = async (...steps) => { for (const step of steps) { if (typeof step === 'number') { await change(step, 1); await shown(`.code li:nth-child(${step + 1})`, '값을 바꾼 뒤'); continue; } await press(button(step === '밖으로' || step === '빼기' ? step : `${step} 놓기`)); if (await page.locator('.code-next').count()) await shown('.code-next', `${step} 뒤`); } };
+    const at = async n => { await page.getByRole('heading', { name: `코드 만들기 ${n}`, exact: true }).waitFor(); await calm(); await fits(`코드 만들기 ${n}`, true); await shot(`write-${n}`); };
+    const fold = async label => { assert.deepEqual(await page.evaluate(() => { const box = document.querySelector('.code'); return { wide: box.scrollWidth <= box.clientWidth, tall: [...box.querySelectorAll('li')].filter(li => li.offsetHeight > 50).length }; }), { wide: true, tall: 0 }, `${label}: 코드가 잘림`); await fits(label, true); };
+    return { ...tools, shown, lines, dim, write, at, fold };
+  }
+
+  async function writecode() {
+    const { saved, calm, run, next, listed, shown, lines, dim, write, at, fold } = await writeTools();
+    await page.goto(`${base}#/quiz`); await listed('코드 만들기가 있는 목록'); await page.locator('.write-list').scrollIntoViewIfNeeded(); await shot('write-list'); assert.equal(await page.locator('.write-list .next').textContent(), '1');
+    await press(page.getByRole('link', { name: '코드 만들기 1', exact: true })); await at(1);
+    // 순서 문제에는 for와 밖으로가 없고, 누를 수 없는 단추는 까닭을 말한다
+    assert.equal(await button('for 놓기').count() + await button('밖으로').count(), 0); await press(button('실행')); await says('먼저 아래에서'); await dim('빼기', '아직 놓은 줄이');
+    await write('왼쪽'); await run('쿵!'); await shown('.code .crashed', '막힌 줄'); await fits('막힌 코드', true); await write('빼기');
+    if (touch) await write('위', '위'); else { await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowRight'); await page.keyboard.press('Backspace'); await page.keyboard.press('ArrowUp'); }
+    await write('오른쪽', '오른쪽'); await dim('위 놓기', '꽉 찼어'); assert.deepEqual(await lines(), ['위()', '위()', '오른쪽()', '오른쪽()']); await fold('꽉 찬 코드'); await shot('write-1-full');
+    // 두 번 눌러도 달리다 멈추지 않고, 다음 문제가 저절로 돌지 않는다
+    await button('실행').dblclick(); await says('네가 쓴 코드로', 25_000); await calm(); await fits('코드 만들기 성공', true); await shot('write-1-won'); assert.deepEqual((await saved()).writes, ['write-1']); await next();
+    await at(2); await write('오른쪽', '아래', '오른쪽', '아래', '오른쪽'); await run('네가 쓴 코드로'); await next();
+
+    // for: 처음이면 설명부터 나오고, 놓으면 다음 줄이 안으로 들어간다
+    await page.getByRole('heading', { name: '이게 뭐야?' }).waitFor(); await calm(); await press(button('코드 보기')); await at(3);
+    await write('for'); await says('되풀이할 일을'); await press(button('실행')); await says('할 일을 넣어 줘'); await dim('밖으로', '할 일을 먼저'); await write('오른쪽'); assert.deepEqual(await lines(), ['for i in range(2):', '    오른쪽()']);
+    // 세 번 틀리면 반짝이는 것만 따라가도 풀린다
+    await run('고쳐 볼까'); await run('숫자를'); await run('반짝이는'); await shown('.code li:has(.hinted)', '도움'); await fold('코드 만들기 도움'); await shot('write-3-hint'); await write(0, 0, 0); assert.equal(await page.locator('.go-button.glow').count(), 1); await run('네가 쓴 코드로'); await next();
+    await at(4); await write('for', '아래', 0, '오른쪽'); await run('네가 쓴 코드로');
+  }
+
+  /** 코드 만들기 5~8: 되풀이 밖에 놓기와 되풀이 속 되풀이. */
+  async function writeout() {
+    const { saved, run, change, next, listed, shown, lines, dim, write, at, fold } = await writeTools();
+    await page.goto(`${base}#/`); await page.locator('.map .here').waitFor(); await patchSaved({ writes: ['write-1', 'write-2', 'write-3', 'write-4'], codeStory: ['card', 'loop', 'why', 'adult'] });
+    await page.goto(`${base}#/quiz`); await press(page.getByRole('link', { name: '코드 만들기 5', exact: true }));
+    // 앞쪽 줄에서 막히면 그 줄이 보이고, 값을 잇달아 바꿔도 손가락 밑에서 달아나지 않는다
+    await at(5); await write('for', '위', '밖으로', 'for'); await write('아래'); assert.deepEqual(await lines(), ['for i in range(2):', '    위()', 'for i in range(2):', '    아래()']); await run('쿵!'); await shown('.code .crashed', '앞에서 막힌 줄'); await fold('앞에서 막힌 코드'); await shot('write-5-miss');
+    const top = () => page.evaluate(() => document.querySelectorAll('.code li')[1].getBoundingClientRect().top), was = await top(); for (let i = 0; i < 4; i++) { await change(1, 1); assert.equal(await top(), was, '값을 바꾸니 줄이 달아남'); }
+    await run('쿵!'); await run('반짝이는');
+    // 반짝이는 숫자를 고쳐 다음 줄이 반짝여도, 누르던 줄은 그대로 있다가 손을 멈추면 넘어간다
+    const first = () => page.evaluate(() => document.querySelector('.code li').getBoundingClientRect().top), before = await first(); await change(0, 1); await page.waitForTimeout(100); assert.equal(await first(), before, '반짝이는 숫자를 바꾸니 줄이 달아남');
+    await page.waitForTimeout(1500); await shown('.code li:has(.hinted)', '손을 멈춘 뒤'); for (let i = 0; i < 20 && !await page.locator('.go-button.glow').count(); i++) { const glow = page.locator('.hinted, .write-desk button.glow'); assert.equal(await glow.count(), 1, '반짝이는 것은 하나'); await press(glow); }
+    assert.deepEqual(await lines(), ['for i in range(3):', '    오른쪽()', 'for i in range(3):', '    아래()']); await fold('도움으로 고친 코드'); await run('네가 쓴 코드로'); await next();
+    // 밖으로: 빼기는 줄보다 자리를 먼저 되돌린다
+    await at(6); await write('for', 0, '오른쪽', '밖으로'); await says('되풀이 밖이야'); await shot('write-6-out'); await write('빼기'); assert.equal((await lines()).length, 2); await write('밖으로', '아래'); assert.deepEqual(await lines(), ['for i in range(3):', '    오른쪽()', '아래()']); await run('네가 쓴 코드로'); await next();
+    await at(7); await write('for', '오른쪽', '아래', '밖으로', '아래'); await run('네가 쓴 코드로'); await next();
+    await at(8); await write('for', 'for'); await dim('for 놓기', '더 안으로'); await write(1, '오른쪽', '밖으로', '아래'); assert.deepEqual(await lines(), ['for i in range(2):', '    for i in range(3):', '        오른쪽()', '    아래()']); await fold('되풀이 속 되풀이'); await shot('write-8-full'); await run('네가 쓴 코드로');
+    await press(button('목록으로')); await page.getByRole('heading', { name: '코드 풀기' }).waitFor(); assert.equal(await page.locator('.write-list .done').count(), 8); assert.equal(await page.locator('.write-list .next').count(), 0); assert.equal((await saved()).quizzes.length, 0, '코드 풀기와 따로 모은다'); await listed('다 만든 목록'); await page.locator('.write-list').scrollIntoViewIfNeeded(); await shot('write-list-all');
   }
 
   /** 코딩 찾기: 물건을 누르면 움직이고, 지금 하는 줄이 함께 빛난다. */

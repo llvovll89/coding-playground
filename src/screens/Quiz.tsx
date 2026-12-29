@@ -21,10 +21,11 @@ import { StarShape } from '../components/Stars';
 import { isAct, type CodeValue, type StoryPage } from '../core/code';
 import type { Card } from '../core/engine';
 import { stageOf } from '../core/levels';
-import { isQuizOpen, nextQuiz, progressStore, starsIn, useProgress } from '../core/progress';
+import { isQuizOpen, isWriteOpen, nextQuiz, nextWrite, progressStore, starsIn, useProgress } from '../core/progress';
 import { blankLine, choiceText, initQuiz, QUIZ_OPENS_AFTER, QUIZ_STAGES, quizHint, quizReducer, quizStory, QUIZZES, quizzesOf, type Quiz } from '../core/quiz';
 import { isFlower } from '../core/rules';
 import { WORLD_OF } from '../core/world';
+import { WRITES } from '../core/write';
 import { ignorePresses } from '../ignorePresses';
 import { backTo, QUIZ, quizHref, replaceRoute } from '../route';
 import { CodeStories, unseenStory } from './CodeStories';
@@ -34,7 +35,7 @@ const quizName = ({ id, stage }: Quiz) => `${stageOf(stage).name} 코드 ${quizz
 /** 코드 풀기의 문제 고르기. 카드로 배운 단계만큼 열린다. */
 export function QuizList() {
   const progress = useProgress();
-  const next = nextQuiz(null, progress);
+  const next = nextQuiz(null, progress), nextWriting = nextWrite(null, progress);
   const solved = QUIZZES.filter(({ id }) => progress.quizzes.includes(id)).length;
   return (
     <Scene world="note">
@@ -56,6 +57,15 @@ export function QuizList() {
               </li>
             );
           })}
+          <li className="world-tree write-list">
+            <b>코드 만들기</b>
+            {isWriteOpen(progress)
+              ? <span className="quiz-row">{WRITES.map((write, i) => {
+                const done = progress.writes.includes(write.id);
+                return <a key={write.id} href={quizHref(write.id)} className={`${done ? 'done' : ''} ${write === nextWriting ? 'next' : ''}`} aria-label={`코드 만들기 ${i + 1}${done ? ', 풀었어요' : ''}`}>{done && <StarShape />}<span>{i + 1}</span></a>;
+              })}</span>
+              : <span className="quiz-lock"><LockIcon weight="fill" aria-hidden="true" />{stageOf('loop').name} 별 {QUIZ_OPENS_AFTER - starsIn('loop', progress)}개 더!</span>}
+          </li>
         </ul>
       </div>
     </Scene>
@@ -128,7 +138,7 @@ export function QuizPlay({ quiz }: { quiz: Quiz }) {
 }
 
 /** 두 번 누르면 둘째 누름이 다음 문제의 '실행'이나 설명의 '코드 보기'에 닿으므로 잠깐 버린다. */
-function QuizNext({ next }: { next: Quiz | null }) {
+export function QuizNext({ next }: { next: { id: string } | null }) {
   const list = () => { ignorePresses(); backTo(QUIZ); };
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => { button.current?.focus({ preventScroll: true }); }, []);

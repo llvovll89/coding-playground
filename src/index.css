@@ -526,6 +526,15 @@ button.cell:active::before { filter: brightness(.94); }
 .quiz-row .next { outline: 5px solid var(--star); }
 .quiz-lock { display: flex; align-items: center; gap: 6px; font-size: 17px; }
 .quiz-list :is(b, .quiz-lock) { white-space: nowrap; }
+/* 목록이 화면보다 길면 배경도 함께 길어진다. */
+.play:has(.quiz-list) { height: auto; min-height: var(--screen); padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+.write-list .quiz-row { display: grid; grid-template-columns: repeat(4, auto); }
+@media (max-width: 400px) { .quiz-list .write-list { flex-direction: column; align-items: start; } }
+@media (orientation: landscape) and (max-height: 700px) { .write-list { grid-column: 1 / -1; } .write-list .quiz-row { grid-template-columns: repeat(8, auto); } }
+/* ---------- 코드 만들기 ---------- */
+.code-next code span { display: grid; align-items: center; min-height: 30px; padding: 0 12px; border-radius: 9px; border: 2px dashed #b391ef; color: #e4dbf2; font-size: 14px; }
+:is(.code-choice, .big-button)[aria-disabled='true'] { opacity: .45; }
+.write-pieces .code-choice:disabled { opacity: .45; }
 @media (orientation: landscape) and (max-height: 700px) { .quiz-list { width: min(100% - 28px, 900px); } .quiz-list ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-height: 480px) { .quiz-list { gap: 10px; } .quiz-list ul { gap: 12px; } .quiz-list li { min-height: 64px; padding: 6px 12px; } .quiz-row { gap: 5px; } .quiz-row a, .quiz-row a svg { width: 46px; height: 46px; } }
 .code-mean { flex: 1; min-width: 0; padding-left: 8px; text-align: right; font-size: 14px; line-height: 1.3; color: #e4dbf2; }
@@ -559,8 +568,10 @@ button.cell:active::before { filter: brightness(.94); }
   .code-desk .say { min-height: 58px; }
   .code, .story { max-height: 188px; }
 }
+/* 단추가 한 줄 더 있어서, 낮은 휴대폰에서는 코드를 세 줄 반만 보여 길이 작아지지 않게 한다. */
+@media (max-height: 700px) and (orientation: portrait) { .write-desk .code { max-height: 148px; } }
 /* 옆에 놓인 조작판은 화면보다 길어지지 않고, 넘치는 줄은 코드 안에서 넘긴다. */
-@media (orientation: landscape) { .code-desk { max-height: 100%; grid-template-rows: auto minmax(0, 1fr) auto; } }
+@media (orientation: landscape) { .code-desk { max-height: 100%; grid-template-rows: auto minmax(0, 1fr) auto; } .write-desk { grid-template-rows: auto minmax(0, 1fr) auto auto; } }
 /* 휴대폰을 세우면 줄이 많은 코드가 길을 밀어내지 않게 한다. 일곱째 줄이 반쯤 보여 더 있는 줄 안다. */
 @media (min-height: 701px) and (max-width: 699px) { .code { max-height: 270px; } }
 /* 세운 태블릿도 마찬가지다. 아홉 줄까지는 다 보이고, 더 길면(그리기) 열째 줄이 반쯤 보인다. */

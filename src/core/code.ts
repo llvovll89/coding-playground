@@ -124,6 +124,8 @@ export interface CodeStep {
   /** 이 일을 한 뒤에 path의 몇 번째 자리에 있는지. */
   at: number;
 }
+/** nth를 세고 있는 되풀이 줄. 되풀이가 겹치면 가장 안쪽이고, 되풀이 밖이면 null. */
+export const countingLoop = (code: Code, { around }: Pick<CodeStep, 'around'>) => [...around].reverse().find(i => code[i].kind === 'loop') ?? null;
 export interface CodeRun {
   path: Pos[]; dirs: Dir[]; steps: CodeStep[]; end: RunEnd['kind'];
   /** 별에 닿아서, 남은 줄을 하지 않고 멈췄다. */

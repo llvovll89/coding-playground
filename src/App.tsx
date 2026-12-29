@@ -2,8 +2,9 @@ import { useInsertionEffect } from 'react';
 import { needsLesson } from './core/lessons';
 import { getLevel, levelsOf, STAGES } from './core/levels';
 import { PRACTICES } from './core/practice';
-import { diplomaCount, isLevelOpen, isMakeOpen, isQuizOpen, isStageDone, isStageOpen, progressStore, useProgress } from './core/progress';
+import { diplomaCount, isLevelOpen, isMakeOpen, isQuizOpen, isStageDone, isStageOpen, isWriteOpen, progressStore, useProgress } from './core/progress';
 import { QUIZZES } from './core/quiz';
+import { WRITES } from './core/write';
 import { useResting } from './rest';
 import { hrefFor, replaceRoute, useRoute } from './route';
 import { Award } from './screens/Award';
@@ -22,6 +23,7 @@ import { Rest } from './screens/Rest';
 import { Today } from './screens/Today';
 import { Surprise } from './screens/Surprise';
 import { Puzzle } from './screens/Puzzle';
+import { WritePlay } from './screens/Write';
 
 export default function App() {
   const { page, id } = useRoute();
@@ -41,6 +43,8 @@ export default function App() {
   if (page === 'plays' && isMakeOpen(progress)) return <Plays />;
   if (page === 'find' && isMakeOpen(progress)) return <Find />;
   if (page === 'quiz' && isMakeOpen(progress)) {
+    const write = WRITES.find(item => item.id === id);
+    if (write && isWriteOpen(progress)) return <WritePlay key={write.id} write={write} />;
     const quiz = QUIZZES.find(item => item.id === id);
     return quiz && isQuizOpen(quiz.stage, progress) ? <QuizPlay key={quiz.id} quiz={quiz} /> : <QuizList />;
   }

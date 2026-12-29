@@ -12,6 +12,7 @@ import { isPicture, MAX_PICTURES, NEW_PAPER, readPaper, type Paper } from './pic
 import { isSpeed, type Speed } from './pace';
 import { isRestAfter } from './rest';
 import { QUIZ_OPENS_AFTER, QUIZZES, type Quiz, type QuizStage } from './quiz';
+import { WRITES, type Write } from './write';
 import { PRACTICES, practicesFor, type InputKind } from './practice';
 
 export interface Progress extends Stamps {
@@ -50,6 +51,8 @@ export interface Progress extends Stamps {
   codeStory: readonly StoryId[];
   /** 푼 코드 문제. 지도의 별과 따로 모은다. */
   quizzes: readonly string[];
+  /** 푼 코드 만들기 문제. 코드 풀기와도 따로 모아서, 코드 풀기를 다 푼 기록이 바뀌지 않는다. */
+  writes: readonly string[];
   /** 단계마다 상장을 받은 날. */
   awards: Readonly<Partial<Record<AwardId, string>>>;
   /** 졸업할 때 푼 문제의 수. 아직이면 0. 나중에 문제가 늘어도 졸업장은 이 수로 남는다. */
@@ -65,7 +68,7 @@ export interface Progress extends Stamps {
 export type AwardId = Stage | 'all';
 export const NAME_MAX = 10;
 
-export const EMPTY: Progress = { input: null, done: [], unlockAll: false, muted: false, noRead: false, speed: 1, restAfter: 15, photo: null, maps: [], pictures: [], paper: NEW_PAPER, surprises: 0, hat: 'sprout', color: 'pink', fails: {}, name: '', lessons: [], codeStory: [], quizzes: [], awards: {}, graduated: 0, total: LEVELS.length, log: [], plan: null, day: '', solved: 0, stamps: [] };
+export const EMPTY: Progress = { input: null, done: [], unlockAll: false, muted: false, noRead: false, speed: 1, restAfter: 15, photo: null, maps: [], pictures: [], paper: NEW_PAPER, surprises: 0, hat: 'sprout', color: 'pink', fails: {}, name: '', lessons: [], codeStory: [], quizzes: [], writes: [], awards: {}, graduated: 0, total: LEVELS.length, log: [], plan: null, day: '', solved: 0, stamps: [] };
 export const PROGRESS_KEY = storageKey('progress-v1');
 /** 순서 별을 이만큼 모으면 길을 만들고 깜짝 문제를 풀 수 있다. */
 export const MAKE_OPENS_AFTER = 5;
@@ -110,6 +113,7 @@ export function parseProgress(raw: string | null): Progress {
     lessons: Array.isArray(v.lessons) ? STAGES.map(({ id }) => id).filter(id => (v.lessons as unknown[]).includes(id)) : [],
     codeStory: Array.isArray(v.codeStory) ? STORY_IDS.filter(id => (v.codeStory as unknown[]).includes(id)) : [],
     quizzes: Array.isArray(v.quizzes) ? QUIZZES.map(({ id }) => id).filter(id => (v.quizzes as unknown[]).includes(id)) : [],
+    writes: Array.isArray(v.writes) ? WRITES.map(({ id }) => id).filter(id => (v.writes as unknown[]).includes(id)) : [],
     awards: v.awards && typeof v.awards === 'object' ? Object.fromEntries(Object.entries(v.awards).filter(([id, day]) => (id === 'all' || STAGES.some(stage => stage.id === id)) && isDay(day))) : {},
     graduated: readGraduated(v),
     total: LEVELS.length,
@@ -139,6 +143,15 @@ export const isQuizOpen = (stage: QuizStage, progress: Progress) => progress.unl
 export function nextQuiz(after: string | null, progress: Progress): Quiz | null {
   const from = QUIZZES.findIndex(({ id }) => id === after) + 1;
   return [...QUIZZES.slice(from), ...QUIZZES.slice(0, from)].find(({ id, stage }) => id !== after && !progress.quizzes.includes(id) && isQuizOpen(stage, progress)) ?? null;
+}
+
+/** 코드 만들기는 반복의 코드 문제와 함께 열린다. */
+export const isWriteOpen = (progress: Progress) => isQuizOpen('loop', progress);
+/** 아직 안 푼 코드 만들기. nextQuiz와 같은 차례로 찾는다. */
+export function nextWrite(after: string | null, progress: Progress): Write | null {
+  if (!isWriteOpen(progress)) return null;
+  const from = WRITES.findIndex(({ id }) => id === after) + 1;
+  return [...WRITES.slice(from), ...WRITES.slice(0, from)].find(({ id }) => id !== after && !progress.writes.includes(id)) ?? null;
 }
 
 export function isStageOpen(stage: Stage, progress: Progress): boolean {
@@ -200,6 +213,10 @@ export const progressStore = {
   finishQuiz(id: string) {
     const { quizzes } = progressStore.get();
     if (!quizzes.includes(id)) progressStore.set({ quizzes: [...quizzes, id] });
+  },
+  finishWrite(id: string) {
+    const { writes } = progressStore.get();
+    if (!writes.includes(id)) progressStore.set({ writes: [...writes, id] });
   },
   /** 그림 설명을 봤다. 다음부터는 저절로 나오지 않는다. */
   learn(stage: Stage) {

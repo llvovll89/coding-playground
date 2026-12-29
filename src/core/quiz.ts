@@ -75,7 +75,7 @@ export const quizzesOf = (stage: QuizStage) => QUIZZES.filter(quiz => quiz.stage
 /** 첫 문제에는 도는 카드가 없는 단계. 돌기까지 설명하려면 둘째 문제로 보여 준다. */
 const STORY_LEVEL: Partial<Record<QuizStage, string>> = { turn: 'turn-2', spin: 'spin-2', until: 'until-2' };
 /** 처음 보는 문법의 설명. 문제의 코드로 설명하면 답이 보이므로, 그 단계의 첫 카드 문제로 보여 준다. */
-export function quizStory({ stage }: Quiz): StoryPage[] {
+export function quizStory({ stage }: Pick<Quiz, 'stage'>): StoryPage[] {
   const level = getLevel(STORY_LEVEL[stage] ?? `${stage}-1`)!;
   return storyOf(toCode(level, answerOf(level)!));
 }
