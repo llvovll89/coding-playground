@@ -25,11 +25,11 @@ const VIEWS = SAFARI ? [
   { name: 'phone-bars-wide', width: 780, height: 280, touch: true },
   { name: 'tablet', width: 768, height: 1024, touch: true },
   { name: 'laptop', width: 1280, height: 800, touch: false },
-  // 주소창이 보이는 가장 작은 휴대폰. 여기서 전구끼리 겹친 적이 있어 그 갈래만 본다.
-  { name: 'phone-tiny', width: 320, height: 568, touch: true, parts: ['idea'] },
-  { name: 'phone-se', width: 375, height: 553, touch: true, parts: ['idea'] },
+  // 주소창이 보이는 가장 작은 휴대폰. 여기서 전구끼리 겹친 적이 있어, 세로로 많이 쌓이는 갈래만 본다.
+  { name: 'phone-tiny', width: 320, height: 568, touch: true, parts: ['idea', 'mygame'] },
+  { name: 'phone-se', width: 375, height: 553, touch: true, parts: ['idea', 'mygame'] },
   // 낮은 창에서 넘칠 수 있는 것은 줄이 많은 코드뿐이라 그 갈래만 본다.
-  { name: 'laptop-short', width: 1024, height: 640, touch: false, parts: ['realcode', 'applecode', 'drawcode', 'newcode', 'turncode', 'find', 'idea', 'quiz', 'morequiz', 'turnquiz', 'untilquiz', 'writecode', 'writeout'] },
+  { name: 'laptop-short', width: 1024, height: 640, touch: false, parts: ['realcode', 'applecode', 'drawcode', 'newcode', 'turncode', 'find', 'idea', 'mygame', 'quiz', 'morequiz', 'turnquiz', 'untilquiz', 'writecode', 'writeout'] },
 ];
 /** 지도에 놓인 문제들. 배우는 차례대로. */
 const LEVEL_IDS = Object.entries({ seq: 10, guess: 8, apple: 8, fix: 6, loop: 8, draw: 8, rule: 8, card: 8, turn: 8, spin: 8, until: 8, sense: 8 }).flatMap(([stage, count]) => Array.from({ length: count }, (_, i) => `${stage}-${i + 1}`));
@@ -40,7 +40,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 // 화면이나 갈래 이름을 주면 그것만 본다: npm run check:screens -- phone laptop offline
 const wanted = process.argv.slice(2);
 const views = VIEWS.filter((view, _, all) => !all.some(({ name }) => wanted.includes(name)) || wanted.includes(view.name));
-const PARTS = { lessons: '그림 설명', realcode: '진짜 코드', applecode: '사과 모으기·고치기 코드', drawcode: '그리기 코드', newcode: '만약에·내 카드 코드', turncode: '돌기·길 찾기 코드', find: '코딩 찾기', idea: '컴퓨터 말', quiz: '코드 풀기', morequiz: '만약에·내 카드 코드 풀기', turnquiz: '돌기·빙글빙글 코드 풀기', untilquiz: '끝까지·길 찾기 코드 풀기', writecode: '코드 만들기', writeout: '코드 만들기의 밖으로', paint: '색칠 놀이', speed: '빠르기', rules: '만약에·깜짝·모자', advanced: '반복·만들기', cards: '내 카드·놀이·어른 화면', reading: '맞혀 보기·사과·도장', basic: '기본', together: '그리기·둘이서·상장', daily: '한 칸씩·오늘의 놀이·옮기기', graduate: '졸업', rest: '쉬는 시간·소식', kids: '함께 쓰는 아이', offline: '오프라인', oldDevice: '옛 기기' };
+const PARTS = { lessons: '그림 설명', realcode: '진짜 코드', applecode: '사과 모으기·고치기 코드', drawcode: '그리기 코드', newcode: '만약에·내 카드 코드', turncode: '돌기·길 찾기 코드', find: '코딩 찾기', idea: '컴퓨터 말', mygame: '내 게임', quiz: '코드 풀기', morequiz: '만약에·내 카드 코드 풀기', turnquiz: '돌기·빙글빙글 코드 풀기', untilquiz: '끝까지·길 찾기 코드 풀기', writecode: '코드 만들기', writeout: '코드 만들기의 밖으로', paint: '색칠 놀이', speed: '빠르기', rules: '만약에·깜짝·모자', advanced: '반복·만들기', cards: '내 카드·놀이·어른 화면', reading: '맞혀 보기·사과·도장', basic: '기본', together: '그리기·둘이서·상장', daily: '한 칸씩·오늘의 놀이·옮기기', graduate: '졸업', rest: '쉬는 시간·소식', kids: '함께 쓰는 아이', offline: '오프라인', oldDevice: '옛 기기' };
 // 오래 걸리는 갈래부터 늘어놓아야 마지막에 하나만 남아 기다리는 일이 없다. 오프라인은 화면 크기와 상관없어 한 번만 한다.
 const jobs = Object.keys(PARTS).filter((part, _, all) => !all.some(name => wanted.includes(name)) || wanted.includes(part)).flatMap(part => views.filter(view => (part !== 'offline' || view === views[0]) && (!view.parts || view.parts.includes(part))).map(view => ({ view, part })));
 
@@ -188,7 +188,7 @@ async function check({ name, width, height, touch }, part) {
   });
 
   /** 화면마다 여러 갈래를 따로 열어 동시에 돌린다. 저장소가 달라서 서로 영향을 주지 않는다. */
-  await { lessons, realcode, applecode, drawcode, newcode, turncode, find, idea, quiz, morequiz, turnquiz, untilquiz, writecode, writeout, paint, speed, basic, advanced, rules, reading, cards, together, daily, graduate, rest, kids, offline, oldDevice }[part]().catch(async error => { error.stack += `\n실패한 때: ${await scene()}`; throw error; });
+  await { lessons, realcode, applecode, drawcode, newcode, turncode, find, idea, mygame, quiz, morequiz, turnquiz, untilquiz, writecode, writeout, paint, speed, basic, advanced, rules, reading, cards, together, daily, graduate, rest, kids, offline, oldDevice }[part]().catch(async error => { error.stack += `\n실패한 때: ${await scene()}`; throw error; });
   assert.deepEqual(errors, []);
   assert.deepEqual([...hard], [], '누르기 어려운 단추');
   await context.close();
@@ -590,6 +590,48 @@ async function check({ name, width, height, touch }, part) {
     for (const name of ['파이썬', '자바스크립트', '자바', 'C', 'C++']) { await press(button(name)); await page.getByRole('list', { name: `${name} 코드`, exact: true }).waitFor(); assert.equal(await page.locator('.code .now').count(), 1); await clear(`언어 ${name}`); assert.equal(await chips(), before, `${name}: 고르는 단추가 움직임`); }
     await press(button('앞 이야기 보기')); await page.getByRole('heading', { name: '크기', exact: true }).waitFor(); await page.waitForTimeout(650); await next('코딩 언어');
     await press(button('놀이방으로')); await page.getByRole('heading', { name: '놀이방' }).waitFor(); await page.goBack(); assert.equal(await page.evaluate(() => location.hash), '#/', '뒤로 가기 한 번에 홈으로 가지 않음');
+  }
+
+  /** 내 게임: 규칙을 골라 만들고, 놀며 빛나는 줄을 보고, 고쳐서 또 한다. */
+  async function mygame() {
+    await page.addInitScript(touch => { const key = 'kids-coding:progress-v1'; if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ input: touch ? 'touch' : 'mouse', done: ['seq-1', 'seq-2', 'seq-3', 'seq-4', 'seq-5'] })); }, touch);
+    const clear = async label => {
+      await fits(label, true); await shot(`mygame-${label}`);
+      assert.deepEqual(await page.evaluate(() => {
+        const rect = el => el.getBoundingClientRect(), desk = rect(document.querySelector('.desk')), box = rect(document.querySelector('.game-box'));
+        const rules = [...document.querySelectorAll('.game-rule')].map(rect), inner = [...document.querySelectorAll('.game-rule > *')].filter(el => el.checkVisibility()), stage = document.querySelector('.game-stage > svg'), code = document.querySelector('.game-code');
+        return { apart: box.bottom <= desk.top + 1 || box.right <= desk.left + 1, rules: rules.every((b, i) => b.top >= box.top - 1 && b.bottom <= box.bottom + 1 && (!i || b.top >= rules[i - 1].bottom)), inner: inner.every(el => { const b = rect(el), p = rect(el.parentElement); return b.left >= p.left - 1 && b.right <= p.right + 1 && b.top >= p.top - 1 && b.bottom <= p.bottom + 1 && el.scrollWidth <= el.clientWidth + 1; }), stage: !stage || (stage.clientHeight >= 120 && stage.clientWidth >= 200), code: !code || (code.scrollWidth <= code.clientWidth && code.clientHeight >= 90) };
+      }), { apart: true, rules: true, inner: true, stage: true, code: true }, `${label}: 겹치거나 잘림`);
+    };
+    const rule = name => page.getByRole('button', { name: new RegExp(`^${name}`) }), stage = page.getByRole('button', { name: '게임 화면 누르기' });
+    await page.goto(`${base}#/`); await press(page.getByRole('link', { name: '놀이방' })); await page.getByRole('heading', { name: '놀이방' }).waitFor(); await fits('놀이방 아홉 방'); await shot('mygame-plays');
+    assert.deepEqual(await page.evaluate(() => { const rooms = [...document.querySelectorAll('.room')].map(el => el.getBoundingClientRect()); return [...document.querySelectorAll('.room-name')].filter((el, i) => { const b = el.getBoundingClientRect(), r = rooms[i]; return b.left < r.left || b.right > r.right || b.top < r.top || b.bottom > r.bottom; }).map(el => el.textContent); }), [], '방 이름이 방을 벗어남');
+    await press(page.getByRole('link', { name: '내 게임' })); await page.getByRole('heading', { name: '내 게임' }).waitFor(); await clear('빈 규칙');
+    await press(button('해 보기')); await says('먼저 할 일을 하나'); 
+    
+    // 두 번 눌러도 다음 규칙까지 채우거나 도로 빼지 않는다
+    await button('점프').dblclick(); await says('사과에 닿으면 어떻게'); await page.getByRole('button', { name: '사과에 닿으면, 아직 비어 있음' }).waitFor(); assert.equal(await rule('사과에').getAttribute('aria-pressed'), 'true'); await press(button('별 받기')); await says('돌에 닿으면 어떻게'); await clear('두 규칙'); await button('끝내기').dblclick(); await says('다 만들었어'); await clear('다 채움');
+    // 두 번 눌러도 둘째 누름이 멈춤에 닿지 않는다. 무대에 닿은 누름과 키가 모두 규칙을 부른다
+    await button('해 보기').dblclick(); await stage.waitFor(); await says('지렁이가 있는 화면을'); assert.deepEqual(await page.locator('.game-code code').allTextContents(), ['def 누르면(): 점프()', 'def 사과에닿으면(): 별받기()', 'def 돌에닿으면(): 끝내기()']); await clear('노는 중'); const stageSize = () => page.locator('.game-stage').evaluate(el => `${el.offsetWidth}x${el.offsetHeight}`), size = await stageSize();
+    // 줄은 잠깐만 빛나서, 찍는 사이에 놓치지 않게 빛난 줄을 모두 적어 둔다
+    await page.evaluate(() => { window.litLines = new Set(); new MutationObserver(() => { const line = document.querySelector('.game-code .now code'); if (line) window.litLines.add(line.textContent); }).observe(document.querySelector('.game-code'), { attributes: true, subtree: true }); });
+    if (touch) await press(stage); else await page.keyboard.down('Space');
+    await page.waitForFunction(() => window.litLines.has('def 누르면(): 점프()')); await shot('mygame-뛰는 중');
+    await page.waitForFunction(() => window.litLines.has('def 사과에닿으면(): 별받기()')); await says('게임 끝! 별 \\d개!.*이벤트'); await clear('끝'); assert.equal(await stageSize(), size, '끝나면 무대 크기가 바뀜');
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), '또 하기'); await page.waitForTimeout(650);
+    if (touch) await press(button('또 하기'));
+    else {
+      // 누르고 있던 스페이스를 끝난 뒤에 떼도 새 판이 시작되지 않고, Enter를 누르고 있어도 게임을 계속 누르지 않는다
+      await page.keyboard.down('Space'); await page.keyboard.up('Space'); await page.waitForTimeout(150); assert.equal(await button('또 하기').count(), 1, '스페이스를 떼자 새 판이 시작됨');
+      await page.keyboard.down('Enter'); await stage.waitFor(); for (let i = 0; i < 5; i++) await page.keyboard.down('Enter'); assert.equal(await page.locator('.game-code .now').count(), 0, 'Enter를 누르고 있자 게임을 계속 누름'); await page.keyboard.up('Enter');
+    }
+    await stage.waitFor(); await page.waitForTimeout(700); await press(button('멈춤')); await rule('화면을').waitFor(); await page.waitForTimeout(650);
+    // 뺀 규칙은 pass가 되고, 겪고 나면 그 규칙을 채워 보라고 한다
+    await press(rule('돌에')); await press(button('끝내기')); await says('뺐어'); await press(button('해 보기')); await stage.waitFor(); assert.equal(await page.locator('.game-code code').last().textContent(), 'def 돌에닿으면(): pass'); await page.waitForTimeout(700); await press(button('멈춤')); await rule('돌에').waitFor(); assert.equal(await rule('돌에').getAttribute('aria-pressed'), 'true');
+    // 비어 있던 규칙이 여럿이면, 끝난 뒤에 말한 그 규칙을 고르게 한다
+    await page.waitForTimeout(650); await patchSaved({ game: { press: null, apple: null, rock: 'end' } }); await press(button('해 보기')); await says('게임 끝! 사과에 닿으면 할 일도'); await page.waitForTimeout(650); await press(button('고치기')); await says('사과에 닿으면 어떻게'); assert.equal(await rule('사과에').getAttribute('aria-pressed'), 'true');
+    // 규칙은 화면을 떠나도 남는다
+    await patchSaved({ game: { press: 'jump', apple: 'star', rock: null } }); await page.reload(); await page.getByRole('button', { name: '화면을 누르면, 점프' }).waitFor(); await page.getByRole('button', { name: '돌에 닿으면, 아직 비어 있음' }).waitFor();
   }
 
   async function paint() {

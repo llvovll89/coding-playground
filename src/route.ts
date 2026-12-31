@@ -13,6 +13,7 @@ export const PAINT = '#/paint';
 export const PLAYS = '#/plays';
 export const FIND = '#/find';
 export const IDEA = '#/idea';
+export const GAME = '#/game';
 export const QUIZ = '#/quiz';
 export const quizHref = (id: string) => `${QUIZ}/${id}`;
 export const learnHref = (stage: string) => `#/learn/${stage}`;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { loadBundle } from './bundle.mjs';
 
 const m = await loadBundle(`
-  export * from './src/core/engine'; export * from './src/core/picture'; export * from './src/core/hint'; export * from './src/core/levels';
+  export * from './src/core/engine'; export * from './src/core/game'; export * from './src/core/picture'; export * from './src/core/hint'; export * from './src/core/levels';
   export * from './src/core/puzzle'; export * from './src/core/progress'; export * from './src/core/kids'; export * from './src/core/practice'; export * from './src/core/map'; export * from './src/core/repeat'; export * from './src/core/custom'; export * from './src/core/rules'; export * from './src/core/hats'; export * from './src/core/stamps'; export * from './src/core/guess'; export * from './src/core/mine'; export * from './src/core/daily'; export * from './src/core/backup'; export * from './src/core/turns'; export * from './src/core/blocks'; export * from './src/core/code'; export * from './src/core/finds'; export * from './src/core/ideas'; export * from './src/core/quiz'; export * from './src/core/write'; export * from './src/core/colors'; export * from './src/core/rest'; export * from './src/core/log'; export * from './src/core/news'; export * from './src/core/lessons'; export * from './src/core/surprise'; export * from './src/core/pace';
 `);
 const { LEVELS, DIRS } = m;
@@ -1332,6 +1332,55 @@ test('코드 만들기: 반복 별을 모으면 열리고, 푼 것은 코드 풀
   assert.equal(m.nextWrite('write-1', at({ ...loops(3), writes: ['write-2'] })).id, 'write-3'); assert.equal(m.nextWrite('write-8', at({ ...loops(3), writes: m.WRITES.map(({ id }) => id) })), null);
   const read = m.parseProgress('{"quizzes":["seq-1"],"writes":["write-3","x","seq-1","write-1","write-1"]}'); assert.deepEqual(read.writes, ['write-1', 'write-3']); assert.deepEqual(read.quizzes, ['seq-1']);
   assert.deepEqual(['{"writes":7,"quizzes":["seq-1"]}', '{"quizzes":["seq-1"]}'].map(raw => { const { writes, quizzes } = m.parseProgress(raw); return [writes, quizzes]; }), [[[], ['seq-1']], [[], ['seq-1']]]);
+});
+
+/** 게임 한 판을 60분의 1초씩 끝까지 돌린다. tap은 지금 누를지 정한다. */
+function playGame(game, tap = () => false, ms = 1000 / 60) {
+  let now = m.startGame(() => .5);
+  for (let i = 0; !now.end; i++) { assert.ok(i < 5000, '게임이 끝나야 한다'); if (tap(now)) now = m.pressGame(game, now); now = m.stepGame(game, now, ms); }
+  return now;
+}
+/** 돌이나 높은 사과가 가까이 오면 뛴다. */
+const near = (low, high) => ({ things, y }) => y === 0 && things.some(({ kind, x, y: up }) => (kind === 'rock' || up > 40) && x > m.STAGE.worm + low && x < m.STAGE.worm + high);
+
+test('내 게임: 뛰면 돌을 모두 넘고 사과를 모두 먹으며, 누르는 때가 조금 달라도 된다', () => {
+  const game = { press: 'jump', apple: 'star', rock: 'end' };
+  for (const [low, high] of [[22, 27], [30, 35], [38, 43]]) for (const ms of [1000 / 60, 1000 / 30, 50]) {
+    const over = playGame(game, near(low, high), ms); assert.equal(over.end, 'all', `${low}, ${ms}`); assert.equal(over.stars, 8, `${low}, ${ms}`);
+  }
+  // 가만히 있으면 낮은 사과 하나만 먹고 첫 돌에서 끝난다
+  const still = playGame(game); assert.equal(still.end, 'act'); assert.equal(still.stars, 1);
+  for (const seed of [0, .1, .99]) assert.deepEqual(m.startGame(() => seed).things.slice(0, 3).map(({ kind }) => kind), ['apple', 'apple', 'rock']);
+});
+
+test('내 게임: 규칙에 적힌 일을 하고, 비워 두면 아무 일도 없다', () => {
+  const none = m.NEW_GAME, before = m.startGame();
+  const idle = playGame({ ...none, press: 'jump' }); assert.deepEqual(idle.idle, ['apple', 'rock']); assert.ok(idle.things.every(({ eaten }) => !eaten)); assert.equal(idle.size, 1);
+  const up = m.pressGame({ ...none, press: 'jump' }, before); assert.ok(up.rise > 0);
+  const air = m.stepGame(none, up, 50); assert.equal(m.pressGame({ ...none, press: 'jump' }, air).rise, air.rise, '누르기로는 공중에서 또 뛰지 않는다');
+  const many = act => Array.from({ length: 5 }).reduce(now => m.pressGame({ ...none, press: act }, now), before);
+  assert.equal(many('grow').size, m.SIZES.length - 1); assert.equal(many('shrink').size, 0); assert.equal(many('sing').notes, 5); assert.equal(many('star').stars, 5);
+  const over = many('end'); assert.equal(over.end, 'act'); assert.equal(over.last.nth, 1); assert.equal(m.stepGame(none, over, 50), over);
+  // 사과에 튕기게 해도 지렁이가 무대 위로 사라지지 않는다
+  for (let ahead = 20; ahead < 80; ahead += 5) playGame({ press: 'jump', apple: 'jump', rock: null }, now => { assert.ok(now.y <= m.TOP + .5, `${ahead}: ${now.y}`); return near(ahead, ahead + 5)(now); });
+  // 커지면 뛰지 않아도 높은 사과에 닿는다
+  assert.equal(playGame({ press: null, apple: 'star', rock: null }).stars, 4);
+  assert.equal(playGame({ press: 'grow', apple: 'star', rock: null }, ({ time }) => time < 100).stars, 8);
+  assert.equal(m.stepGame(none, before, 60_000).time, 50, '오래 멈췄다 와도 한꺼번에 가지 않는다');
+});
+
+test('내 게임: 규칙을 고르고 빼며, 코드와 말이 규칙과 같다', () => {
+  const one = m.setRule(m.NEW_GAME, 'press', 'jump'); assert.deepEqual(one, { press: 'jump', apple: null, rock: null });
+  assert.deepEqual(m.setRule(one, 'press', 'jump'), m.NEW_GAME); assert.equal(m.setRule(one, 'press', 'sing').press, 'sing');
+  assert.equal(m.emptyRule(one, 'press'), 'apple'); assert.equal(m.emptyRule(one, 'rock'), 'apple'); assert.equal(m.emptyRule({ press: 'jump', apple: 'star', rock: 'end' }), null);
+  assert.deepEqual(m.gameCode({ press: 'jump', apple: 'star', rock: null }).map(({ code }) => code), ['def 누르면(): 점프()', 'def 사과에닿으면(): 별받기()', 'def 돌에닿으면(): pass']);
+  assert.match(m.ruleWords(one, 'press', 'apple'), /점프해! 사과에 닿으면 어떻게/); assert.match(m.ruleWords(m.NEW_GAME, 'press', null), /^뺐어/);
+  const full = { press: 'jump', apple: 'star', rock: 'end' };
+  assert.match(m.gameEndWords(full, { end: 'all', stars: 3, idle: [] }), /끝까지 갔어! 별 3개!.*이벤트/); assert.match(m.gameEndWords({ ...full, rock: null }, { end: 'all', stars: 0, idle: ['rock'] }), /돌에 닿으면 할 일도/);
+  assert.equal(m.idleRule({ idle: ['rock'] }).id, 'rock'); assert.equal(m.idleRule({ idle: [] }), null);
+  const saved = m.parseProgress(JSON.stringify({ game: { press: 'jump', apple: 'fly', rock: 3 } })); assert.deepEqual(saved.game, one);
+  for (const game of [undefined, null, 'x', []]) assert.deepEqual(m.parseProgress(JSON.stringify({ game })).game, m.NEW_GAME); // 3.10까지의 기록에는 없다
+  assert.deepEqual(m.readBackup(m.writeBackup({ ...m.EMPTY, game: full })).progress.game, full);
 });
 
 test('색칠 놀이: 서 있는 칸을 칠하고 가고, 종이 끝에서는 칠하고 멈춘다', () => {

@@ -811,27 +811,57 @@ a.stone:active { transform: translateY(4px); }
 @media (min-width: 700px) and (min-height: 600px) { .idea-byte { --art: 130px; } .idea-bulbs { grid-template-columns: repeat(8, minmax(0, 1fr)); max-height: 130px; grid-auto-rows: minmax(0, 130px); } .idea-code li > code { font-size: 17px; } }
 @media (max-height: 480px) { .idea-box { gap: 6px; } .idea-bulbs { gap: 6px; } .idea-bulbs svg { display: none; } .idea-sum { font-size: 24px; } .idea-choices { gap: 6px; } .idea-choices .chip { min-height: 44px; padding: 0 12px; } .idea-screen { padding: 4px 10px; border-width: 5px; } .idea-screen p { font-size: 20px; } .idea-rows { min-height: 0; gap: 6px; } .idea-bit svg { width: 56px; height: 56px; } }
 
+/* ---------- 내 게임: 규칙을 골라 만들고 바로 논다 ---------- */
+.act-jump { --face: #ff8262; } .act-grow { --face: #ffcb3d; } .act-shrink { --face: #5bb8f7; } .act-sing { --face: #ff9db3; } .act-star { --face: #fff0c2; } .act-end { --face: #b993f5; }
+.game-box { min-width: 0; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); padding: 0 12px; }
+.game-rules { align-self: center; display: grid; grid-auto-rows: minmax(44px, 92px); gap: 10px; width: 100%; height: 100%; max-width: 560px; max-height: 300px; margin: 0 auto; }
+.game-rule { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 10px 0 12px; border-radius: 22px 26px 20px 24px; background: var(--paper); color: var(--ink); text-align: left; box-shadow: 0 5px 0 var(--hole); }
+.game-rule[aria-pressed='true'] { background: #fff0c2; outline: 5px solid var(--star); outline-offset: -1px; }
+.game-rule:focus-visible { outline: 5px solid var(--ink); }
+.game-rule b { flex: 1; min-width: 0; font-size: 20px; font-weight: 800; white-space: nowrap; }
+.game-art { flex: none; display: grid; place-items: center; font-size: 34px; } .game-art svg { width: 36px; height: 36px; }
+.game-arrow { flex: none; font-size: 20px; color: #8f74cc; }
+.game-slot { flex: none; display: flex; align-items: center; justify-content: center; gap: 5px; width: 116px; height: min(100% - 12px, 52px); border-radius: 15px; background: var(--face); font-size: 17px; font-weight: 800; white-space: nowrap; }
+.game-slot i { flex: none; display: grid; } .game-slot svg { width: 22px; height: 22px; }
+.game-empty { border: 3px dashed #a48fd0; background: none; color: #75658c; font-size: 24px; }
+.game-acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.game-acts .card[aria-pressed='true'] { outline: 4px solid var(--ink); outline-offset: -1px; }
+.game-act-art { display: grid; font-size: 30px; } .game-act-art svg { width: 30px; height: 30px; }
+.game-stage { place-self: stretch; min-width: 0; min-height: 0; display: grid; place-items: center; border-radius: 24px; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
+.game-stage svg { overflow: visible; } .game-stage > svg { width: 100%; height: 100%; min-height: 0; filter: drop-shadow(0 6px 0 var(--hole)); }
+.game-stage:focus-visible { outline: 5px solid var(--ink); outline-offset: -2px; }
+.game-code li { flex-wrap: wrap; align-content: center; padding-block: 5px; } .game-code .code-mean { flex: 1 0 auto; }
+/* 좁은 화면에서는 줄마다 모양이 같도록 뜻을 모두 아랫줄에 둔다. */
+@media (max-width: 599px) { .game-code .code-mean { flex-basis: 100%; } }
+@media (max-width: 400px) { .game-rule { gap: 7px; padding: 0 8px; } .game-rule b { font-size: 18px; } .game-art svg { width: 30px; height: 30px; } .game-slot { width: 104px; font-size: 16px; } }
+/* 끝난 뒤의 두 줄짜리 말에도 무대가 줄어들지 않게 말풍선 자리를 잡아 둔다. */
+@media (orientation: portrait) and (max-height: 700px) { .game .say { min-height: 66px; } }
+/* 주소창이 보이는 작은 휴대폰. 조작판을 줄여 규칙 세 줄을 모두 보인다. */
+@media (orientation: portrait) and (max-height: 640px) { .game { --tap: 50px; } .game .desk { gap: 10px; } .game-rules { gap: 7px; } }
+@media (max-height: 480px) { .game-rules { gap: 7px; } .game-rule b { font-size: 17px; } .game-art svg { width: 28px; height: 28px; } .game-arrow { display: none; } .game-rule { gap: 7px; } .game-slot { width: 94px; font-size: 15px; } .game-acts { gap: 6px; } .game-acts .card { flex-direction: row; gap: 5px; } .game-acts .card-name { display: block; margin: 0; } .game-act-art svg { width: 22px; height: 22px; } .game-code li { min-height: 34px; padding-block: 2px; } }
+
 /* ---------- 놀이방: 지렁이 굴을 반으로 자른 모습 ---------- */
 .burrow-home .top-bar { --on: var(--ink); color: var(--ink); }
 .burrow-home .backdrop-ground { top: clamp(112px, 16%, 180px); border-top: 20px solid #5fbf62; }
 .burrow-home .hills { --ground: #5fbf62; --far: #3f9f63; bottom: calc(100% + 19px); }
 .burrow-home .landmark { margin-bottom: 18px; }
 .burrow-home .play { max-width: 900px; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); padding-bottom: max(18px, env(safe-area-inset-bottom)); }
-.rooms { position: relative; align-self: stretch; display: grid; grid-template: repeat(4, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); gap: 24px 22px; max-height: 880px; margin: clamp(46px, 8vh, 84px) 20px 0; }
+.rooms { position: relative; align-self: stretch; display: grid; grid-template: repeat(5, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); gap: 22px; max-height: 960px; margin: clamp(46px, 8vh, 84px) 20px 0; }
 /* 방과 방을 잇는 굴. */
 .rooms::before { content: ''; position: absolute; left: calc(50% - 25px); top: 10%; bottom: 14%; width: 50px; border-radius: 25px; background: var(--hole); }
 .room { position: relative; overflow: hidden; display: grid; align-items: end; justify-items: center; background: var(--face); color: var(--ink); border-radius: 44% 56% 48% 52% / 40% 44% 34% 38%; box-shadow: inset 0 9px 0 #2b1b3d2e, 0 0 0 9px var(--hole); transition: transform .08s; }
 .room:active { transform: scale(.97); }
 .room:focus-visible { outline: 5px solid #fff; outline-offset: 5px; }
-.room-today { --face: #ffd77a; border-radius: 34% 40% 36% 42% / 46% 50% 40% 44%; }
-.room-make { --face: #9ed98f; } .room-paint { --face: #fdf3da; } .room-surprise { --face: #a98bea; } .room-pair { --face: #a9dff5; } .room-find { --face: #ffc9a8; } .room-quiz { --face: #f0c35a; } .room-idea { --face: #7f9bd1; }
+/* 방이 아홉이라 날마다 하는 오늘 놀이가 두 자리를 쓴다. */
+.room-today { grid-column: span 2; --face: #ffd77a; border-radius: 34% 40% 36% 42% / 46% 50% 40% 44%; }
+.room-make { --face: #9ed98f; } .room-game { --face: #b8e6f7; } .room-paint { --face: #fdf3da; } .room-surprise { --face: #a98bea; } .room-pair { --face: #a9dff5; } .room-find { --face: #ffc9a8; } .room-quiz { --face: #f0c35a; } .room-idea { --face: #7f9bd1; }
 .room-art { position: absolute; inset: 0; width: 100%; height: 100%; }
 .room-worm { position: absolute; left: 13%; bottom: 15%; width: auto; height: min(52%, 150px); aspect-ratio: 1; animation: bob 1.6s ease-in-out infinite; }
 .room-name { position: relative; margin-bottom: 9%; padding: 4px 14px 5px; border-radius: 12px 15px 11px 14px; background: var(--paper); font-size: clamp(20px, 5.4vw, 30px); line-height: 1.15; white-space: nowrap; box-shadow: 0 4px 0 #2b1b3d40; }
 .room-today .room-name { margin-bottom: 5%; }
 @media (orientation: landscape) {
   .burrow-home .play { max-width: 1180px; }
-  .rooms { grid-template: repeat(2, minmax(0, 1fr)) / repeat(4, minmax(0, 1fr)); max-height: 520px; margin-top: clamp(22px, 9vh, 90px); }
+  .rooms { grid-template: repeat(2, minmax(0, 1fr)) / repeat(5, minmax(0, 1fr)); max-height: 520px; margin-top: clamp(22px, 9vh, 90px); }
   .rooms::before { left: 12%; right: 12%; top: calc(50% - 22px); bottom: auto; width: auto; height: 44px; }
   .room-name { font-size: clamp(18px, 2.6vw, 30px); }
 }

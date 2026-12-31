@@ -1,16 +1,18 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { Apple, Character, Worm } from '../components/Character';
+import { Rock } from '../components/Rock';
 import { TopBar } from '../components/Chrome';
 import { useSkyBar } from '../components/Scene';
 import { Hills, Landmarks } from '../components/Scenery';
 import { StarShape } from '../components/Stars';
 import { SKY } from '../core/world';
-import { FIND, IDEA, MAKE, PAINT, PAIR, QUIZ, SURPRISE, TODAY } from '../route';
+import { FIND, GAME, IDEA, MAKE, PAINT, PAIR, QUIZ, SURPRISE, TODAY } from '../route';
 
 /** 배우는 문제와 따로 하는 놀이. 지렁이 굴의 방마다 하나씩 있다. */
 const ROOMS: { id: string; name: string; href: string; scene: ReactNode }[] = [
   { id: 'today', name: '오늘 놀이', href: TODAY, scene: <TodayScene /> },
   { id: 'make', name: '내 길', href: MAKE, scene: <MakeScene /> },
+  { id: 'game', name: '내 게임', href: GAME, scene: <GameScene /> },
   { id: 'paint', name: '색칠', href: PAINT, scene: <PaintScene /> },
   { id: 'surprise', name: '깜짝 문제', href: SURPRISE, scene: <SurpriseScene /> },
   { id: 'pair', name: '둘이서', href: PAIR, scene: <PairScene /> },
@@ -65,6 +67,18 @@ function MakeScene() {
       {[[42, 50], [66, 50], [66, 26], [90, 26]].map(([x, y], i) => <g key={i}><rect x={x} y={y + 3} width="22" height="22" rx="5" fill="#c79a45" /><rect x={x} y={y} width="22" height="22" rx="5" fill="#ffeab0" /></g>)}
       <Star {...at(92, 28, 18)} />
       <g transform="translate(106 58) rotate(38) scale(.85)"><path d="M-7-34H7V12L0 26-7 12z" fill="#ffcb3d" /><path d="M-7 12H7L0 26z" fill="#ffe9c7" /><path d="M-2.500 21L0 26l2.500-5z" fill="#2b1b3d" /><path d="M-7-34a7 7 0 0 1 14 0v5H-7z" fill="#ff6f8d" /></g>
+    </Art>
+  );
+}
+
+/** 사과를 먹으려고 돌을 뛰어넘는 지렁이. */
+function GameScene() {
+  return (
+    <Art>
+      <path d="M0 66q80-6 160 0v34H0z" fill="#45a860" />
+      <path d="M46 62Q70 2 106 40" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeDasharray="1 9" />
+      <svg {...at(66, 40, 30)}><Rock className="size-full" /></svg><svg {...at(94, 27, 22)}><Apple className="size-full" /></svg>
+      <svg {...at(46, 8, 36)}><Worm className="size-full" /></svg>
     </Art>
   );
 }

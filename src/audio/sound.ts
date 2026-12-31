@@ -25,6 +25,13 @@ export function playNote(card: Card) {
   else playSound('tap');
 }
 
+/** 반짝반짝 작은 별. 내 게임에서 노래할 때마다 다음 음이 하나씩 나온다. */
+const TUNE = [262, 262, 392, 392, 440, 440, 392, 349, 349, 330, 330, 294, 294, 262];
+export function playTune(nth: number) {
+  const f = TUNE[nth % TUNE.length] * 2;
+  play([{ f, dur: 0.3, type: 'triangle', gain: 0.24 }, { f: f * 2, dur: 0.14, gain: 0.05 }]);
+}
+
 export const playSound = (id: keyof typeof SOUNDS) => play(SOUNDS[id]);
 
 function play(tones: readonly Tone[]) {

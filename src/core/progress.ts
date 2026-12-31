@@ -3,6 +3,7 @@ import { safeGetItem, safeSetItem, storageKey } from '../storage';
 import { customLevel, isMine, MAX_MAPS } from './custom';
 import { STORY_IDS, type StoryId } from './code';
 import { isColor, type ColorId } from './colors';
+import { NEW_GAME, readGame, type Game } from './game';
 import { isHat, type HatId } from './hats';
 import { LEVELS, levelsOf, STAGES, stageOf, type Level, type Stage } from './levels';
 import { makePlan, readPlan, type DailyPlan } from './daily';
@@ -36,6 +37,8 @@ export interface Progress extends Stamps {
   pictures: readonly string[];
   /** 그리던 종이. */
   paper: Paper;
+  /** 내 게임의 규칙. */
+  game: Game;
   /** 지금까지 푼 깜짝 문제의 수. */
   surprises: number;
   hat: HatId;
@@ -68,7 +71,7 @@ export interface Progress extends Stamps {
 export type AwardId = Stage | 'all';
 export const NAME_MAX = 10;
 
-export const EMPTY: Progress = { input: null, done: [], unlockAll: false, muted: false, noRead: false, speed: 1, restAfter: 15, photo: null, maps: [], pictures: [], paper: NEW_PAPER, surprises: 0, hat: 'sprout', color: 'pink', fails: {}, name: '', lessons: [], codeStory: [], quizzes: [], writes: [], awards: {}, graduated: 0, total: LEVELS.length, log: [], plan: null, day: '', solved: 0, stamps: [] };
+export const EMPTY: Progress = { input: null, done: [], unlockAll: false, muted: false, noRead: false, speed: 1, restAfter: 15, photo: null, maps: [], pictures: [], paper: NEW_PAPER, game: NEW_GAME, surprises: 0, hat: 'sprout', color: 'pink', fails: {}, name: '', lessons: [], codeStory: [], quizzes: [], writes: [], awards: {}, graduated: 0, total: LEVELS.length, log: [], plan: null, day: '', solved: 0, stamps: [] };
 export const PROGRESS_KEY = storageKey('progress-v1');
 /** 순서 별을 이만큼 모으면 길을 만들고 깜짝 문제를 풀 수 있다. */
 export const MAKE_OPENS_AFTER = 5;
@@ -105,6 +108,7 @@ export function parseProgress(raw: string | null): Progress {
     maps: Array.isArray(v.maps) ? [...new Set(v.maps.filter((id): id is string => typeof id === 'string' && !!customLevel(id)))].slice(0, MAX_MAPS) : [],
     pictures: Array.isArray(v.pictures) ? [...new Set(v.pictures.filter(isPicture))].slice(0, MAX_PICTURES) : [],
     paper: readPaper(v.paper),
+    game: readGame(v.game),
     surprises: Number.isSafeInteger(v.surprises) && (v.surprises as number) > 0 ? (v.surprises as number) : 0,
     hat: isHat(v.hat) ? v.hat : 'sprout',
     color: isColor(v.color) ? v.color : 'pink',

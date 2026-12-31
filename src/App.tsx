@@ -15,6 +15,7 @@ import { Home } from './screens/Home';
 import { Ideas } from './screens/Ideas';
 import { Lesson } from './screens/Lesson';
 import { Make } from './screens/Make';
+import { MyGame } from './screens/MyGame';
 import { Paint } from './screens/Paint';
 import { Paper } from './screens/Paper';
 import { Plays } from './screens/Plays';
@@ -44,6 +45,7 @@ export default function App() {
   if (page === 'plays' && isMakeOpen(progress)) return <Plays />;
   if (page === 'find' && isMakeOpen(progress)) return <Find />;
   if (page === 'idea' && isMakeOpen(progress)) return <Ideas />;
+  if (page === 'game' && isMakeOpen(progress)) return <MyGame />;
   if (page === 'quiz' && isMakeOpen(progress)) {
     const write = WRITES.find(item => item.id === id);
     if (write && isWriteOpen(progress)) return <WritePlay key={write.id} write={write} />;
