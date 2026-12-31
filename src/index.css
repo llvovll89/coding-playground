@@ -781,28 +781,57 @@ a.stone:active { transform: translateY(4px); }
 /* 지도가 길어서 별과 캐릭터 단추는 화면 위에 늘 떠 있다. 눕힌 휴대폰은 자리가 모자라 그대로 둔다. */
 @media (min-height: 481px) { .map .map-header { position: fixed; } }
 
+/* ---------- 컴퓨터 말: 0과 1에서 코딩 언어까지 ---------- */
+.idea-box { place-self: stretch; min-width: 0; min-height: 0; display: grid; grid-template: minmax(0, var(--art, 380px)) auto / minmax(0, 1fr); place-content: center stretch; place-items: center; gap: 10px; padding: 4px 14px; }
+.idea-bulb { display: grid; place-items: center; align-content: center; border-radius: 22px; background: #1b2c4d; color: #8fa3c9; box-shadow: inset 0 0 0 3px #6f86b3; font-weight: 800; line-height: 1.1; }
+.idea-bulb[aria-pressed='true'] { background: #fff3c0; color: var(--ink); box-shadow: inset 0 0 0 3px var(--star), 0 0 22px #ffd23f99; }
+.idea-bulb[aria-pressed='true'] svg { color: #f0a800; }
+.idea-bulb small { font-size: 14px; }
+.idea-bit { --art: 240px; grid-template-rows: minmax(0, var(--art)); } .idea-byte { --art: 216px; } .idea-letter, .idea-language { --art: 220px; }
+.idea-bit .idea-bulb { width: min(100%, 220px); height: min(100%, 240px); border-radius: 44px; font-size: 44px; } .idea-bit svg { width: 96px; height: 96px; }
+.idea-bulbs { place-self: center stretch; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(0, 104px); gap: 8px; height: 100%; max-height: 216px; }
+.idea-bulbs .idea-bulb { font-size: 21px; } .idea-bulbs svg { width: 30px; height: 30px; }
+.idea-sum { min-width: 110px; padding: 2px 20px; border-radius: 18px; background: var(--paper); color: var(--ink); font-size: 34px; font-weight: 800; line-height: 1.3; text-align: center; font-variant-numeric: tabular-nums; }
+.idea-art { width: 100%; height: 100%; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; }
+.idea-art > svg { width: 100%; height: 100%; max-width: 520px; max-height: 380px; }
+.idea-choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.idea-choices .chip { min-width: 52px; } .idea-choices .chip[aria-pressed='true'] { --face: var(--star); }
+.idea-screen { display: grid; grid-template: minmax(0, 1fr) / auto minmax(0, 1fr); align-items: center; width: min(100%, 340px); height: min(100%, 200px); padding: 10px 14px; border: 8px solid var(--ink); border-radius: 22px; background: #e4f6ff; color: var(--ink); }
+.idea-screen p { padding: 4px 14px; border-radius: 16px; background: var(--paper); font-size: 28px; font-weight: 800; }
+.idea-rows { align-content: center; min-height: 128px; } .idea-rows code { white-space: pre-wrap; }
+/* 좁은 휴대폰에서도 다섯 언어가 한 줄에 들어간다. */
+@media (max-width: 400px) { .idea-language .idea-choices { gap: 5px; } .idea-language .chip { min-width: 44px; padding: 0 9px; font-size: 15px; } }
+@media (max-width: 340px) { .ideas .say { min-height: 76px; } .ideas .say p { font-size: 16px; line-height: 1.4; } .ideas .pages { gap: 4px; } .ideas .pages i { width: 8px; height: 8px; } .ideas .pages .on { width: 18px; } .idea-language .chip { padding: 0 6px; font-size: 13px; } }
+/* 자바의 긴 줄은 뜻을 아랫줄로 내리고, 그래도 넘치면 코드를 접는다. */
+.idea-code li { flex-wrap: wrap; align-content: center; padding-block: 4px; } .idea-code li > code { flex: 0 1 auto; min-width: 0; padding-left: calc(var(--depth, 0) * 12px); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; } .idea-code .code-mean { flex: 1 0 auto; }
+/* 휴대폰을 세우면 고르는 단추가 조작판 위에 있어서, 줄 수가 달라도 단추가 움직이지 않게 높이를 맞춘다. */
+@media (orientation: portrait) { .idea-code { height: 252px; align-content: safe center; } }
+/* 주소창이 보이는 작은 휴대폰. 조작판을 줄여서 전구끼리 겹치거나 그림이 사라지지 않게 한다. */
+@media (orientation: portrait) and (max-height: 600px) { .ideas { --tap: 50px; } .idea-box { gap: 6px; } .idea-bulbs { grid-auto-rows: minmax(44px, 104px); } .idea-bulbs svg { display: none; } .idea-sum { font-size: 22px; } .idea-rows { min-height: 0; padding: 8px 12px; gap: 5px; } .idea-code { height: 120px; } }
+@media (min-width: 700px) and (min-height: 600px) { .idea-byte { --art: 130px; } .idea-bulbs { grid-template-columns: repeat(8, minmax(0, 1fr)); max-height: 130px; grid-auto-rows: minmax(0, 130px); } .idea-code li > code { font-size: 17px; } }
+@media (max-height: 480px) { .idea-box { gap: 6px; } .idea-bulbs { gap: 6px; } .idea-bulbs svg { display: none; } .idea-sum { font-size: 24px; } .idea-choices { gap: 6px; } .idea-choices .chip { min-height: 44px; padding: 0 12px; } .idea-screen { padding: 4px 10px; border-width: 5px; } .idea-screen p { font-size: 20px; } .idea-rows { min-height: 0; gap: 6px; } .idea-bit svg { width: 56px; height: 56px; } }
+
 /* ---------- 놀이방: 지렁이 굴을 반으로 자른 모습 ---------- */
 .burrow-home .top-bar { --on: var(--ink); color: var(--ink); }
 .burrow-home .backdrop-ground { top: clamp(112px, 16%, 180px); border-top: 20px solid #5fbf62; }
 .burrow-home .hills { --ground: #5fbf62; --far: #3f9f63; bottom: calc(100% + 19px); }
 .burrow-home .landmark { margin-bottom: 18px; }
 .burrow-home .play { max-width: 900px; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); padding-bottom: max(18px, env(safe-area-inset-bottom)); }
-.rooms { position: relative; align-self: stretch; display: grid; grid-template: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); gap: 24px 22px; max-height: 880px; margin: clamp(46px, 8vh, 84px) 20px 0; }
+.rooms { position: relative; align-self: stretch; display: grid; grid-template: repeat(4, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); gap: 24px 22px; max-height: 880px; margin: clamp(46px, 8vh, 84px) 20px 0; }
 /* 방과 방을 잇는 굴. */
 .rooms::before { content: ''; position: absolute; left: calc(50% - 25px); top: 10%; bottom: 14%; width: 50px; border-radius: 25px; background: var(--hole); }
 .room { position: relative; overflow: hidden; display: grid; align-items: end; justify-items: center; background: var(--face); color: var(--ink); border-radius: 44% 56% 48% 52% / 40% 44% 34% 38%; box-shadow: inset 0 9px 0 #2b1b3d2e, 0 0 0 9px var(--hole); transition: transform .08s; }
 .room:active { transform: scale(.97); }
 .room:focus-visible { outline: 5px solid #fff; outline-offset: 5px; }
-.room-today { grid-column: 1 / -1; --face: #ffd77a; border-radius: 34% 40% 36% 42% / 46% 50% 40% 44%; }
-.room-make { --face: #9ed98f; } .room-paint { --face: #fdf3da; } .room-surprise { --face: #a98bea; } .room-pair { --face: #a9dff5; } .room-find { --face: #ffc9a8; } .room-quiz { --face: #f0c35a; }
+.room-today { --face: #ffd77a; border-radius: 34% 40% 36% 42% / 46% 50% 40% 44%; }
+.room-make { --face: #9ed98f; } .room-paint { --face: #fdf3da; } .room-surprise { --face: #a98bea; } .room-pair { --face: #a9dff5; } .room-find { --face: #ffc9a8; } .room-quiz { --face: #f0c35a; } .room-idea { --face: #7f9bd1; }
 .room-art { position: absolute; inset: 0; width: 100%; height: 100%; }
 .room-worm { position: absolute; left: 13%; bottom: 15%; width: auto; height: min(52%, 150px); aspect-ratio: 1; animation: bob 1.6s ease-in-out infinite; }
 .room-name { position: relative; margin-bottom: 9%; padding: 4px 14px 5px; border-radius: 12px 15px 11px 14px; background: var(--paper); font-size: clamp(20px, 5.4vw, 30px); line-height: 1.15; white-space: nowrap; box-shadow: 0 4px 0 #2b1b3d40; }
 .room-today .room-name { margin-bottom: 5%; }
 @media (orientation: landscape) {
   .burrow-home .play { max-width: 1180px; }
-  .rooms { grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 1.35fr) repeat(3, minmax(0, 1fr)); max-height: 520px; margin-top: clamp(22px, 9vh, 90px); }
-  .room-today { grid-area: 1 / 1 / -1 / 2; }
+  .rooms { grid-template: repeat(2, minmax(0, 1fr)) / repeat(4, minmax(0, 1fr)); max-height: 520px; margin-top: clamp(22px, 9vh, 90px); }
   .rooms::before { left: 12%; right: 12%; top: calc(50% - 22px); bottom: auto; width: auto; height: 44px; }
   .room-name { font-size: clamp(18px, 2.6vw, 30px); }
 }

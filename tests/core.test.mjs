@@ -4,7 +4,7 @@ import { loadBundle } from './bundle.mjs';
 
 const m = await loadBundle(`
   export * from './src/core/engine'; export * from './src/core/picture'; export * from './src/core/hint'; export * from './src/core/levels';
-  export * from './src/core/puzzle'; export * from './src/core/progress'; export * from './src/core/kids'; export * from './src/core/practice'; export * from './src/core/map'; export * from './src/core/repeat'; export * from './src/core/custom'; export * from './src/core/rules'; export * from './src/core/hats'; export * from './src/core/stamps'; export * from './src/core/guess'; export * from './src/core/mine'; export * from './src/core/daily'; export * from './src/core/backup'; export * from './src/core/turns'; export * from './src/core/blocks'; export * from './src/core/code'; export * from './src/core/finds'; export * from './src/core/quiz'; export * from './src/core/write'; export * from './src/core/colors'; export * from './src/core/rest'; export * from './src/core/log'; export * from './src/core/news'; export * from './src/core/lessons'; export * from './src/core/surprise'; export * from './src/core/pace';
+  export * from './src/core/puzzle'; export * from './src/core/progress'; export * from './src/core/kids'; export * from './src/core/practice'; export * from './src/core/map'; export * from './src/core/repeat'; export * from './src/core/custom'; export * from './src/core/rules'; export * from './src/core/hats'; export * from './src/core/stamps'; export * from './src/core/guess'; export * from './src/core/mine'; export * from './src/core/daily'; export * from './src/core/backup'; export * from './src/core/turns'; export * from './src/core/blocks'; export * from './src/core/code'; export * from './src/core/finds'; export * from './src/core/ideas'; export * from './src/core/quiz'; export * from './src/core/write'; export * from './src/core/colors'; export * from './src/core/rest'; export * from './src/core/log'; export * from './src/core/news'; export * from './src/core/lessons'; export * from './src/core/surprise'; export * from './src/core/pace';
 `);
 const { LEVELS, DIRS } = m;
 /** 화살표 카드를 하나씩 놓는 문제. */
@@ -1128,6 +1128,21 @@ test('코딩 찾기: 물건이 하는 줄이 모두 있고, 배운 이름을 하
   }
   const at = id => m.FINDS.find(find => find.id === id);
   assert.deepEqual(m.aroundOf(at('robot'), 2), [1, 0]); assert.deepEqual(m.aroundOf(at('oven'), 2), [0, 4], '부른 줄도 함께 빛난다'); assert.deepEqual(m.aroundOf(at('washer'), 1), []);
+});
+
+test('컴퓨터 말: 글자와 그림의 0과 1이 맞고, 언어마다 같은 인사를 하는 줄이 하나씩 있다', () => {
+  assert.equal(m.PLACES.reduce((sum, place) => sum + place), 255);
+  assert.deepEqual([0, 1, 65, 255].map(m.bitsOf), ['00000000', '00000001', '01000001', '11111111']);
+  const at = id => m.IDEAS.find(idea => idea.id === id).choices;
+  assert.deepEqual(at('letter').map(({ name, bytes, rows }) => [name, bytes, rows[0].code]), [['A', [65], 'A = 65'], ['B', [66], 'B = 66'], ['C', [67], 'C = 67'], ['가', [0xea, 0xb0, 0x80], '11101010 10110000 10000000']]);
+  assert.equal(new TextDecoder().decode(new Uint8Array(at('letter')[3].bytes)), '가');
+  for (const { name, bytes, rows } of at('picture')) { assert.equal(bytes.length, 8, name); assert.ok(bytes.every(byte => byte >= 0 && byte <= 255), name); assert.equal(rows[0].code, m.bitsOf(bytes[0]), name); }
+  assert.deepEqual(at('language').map(({ name }) => name), ['파이썬', '자바스크립트', '자바', 'C', 'C++']);
+  for (const { name, rows } of at('language')) {
+    assert.equal(rows.filter(({ code }) => code.includes('"안녕!"')).length, 1, name);
+    assert.ok(rows.every(({ what }) => what), `${name}: 우리말 뜻이 없는 줄`);
+    const code = rows.map(row => row.code).join(''); for (const [open, close] of ['()', '{}', '[]']) assert.equal(code.split(open).length, code.split(close).length, `${name}: ${open}${close} 짝`);
+  }
 });
 
 const quizRun = (state, ...actions) => {

@@ -25,8 +25,11 @@ const VIEWS = SAFARI ? [
   { name: 'phone-bars-wide', width: 780, height: 280, touch: true },
   { name: 'tablet', width: 768, height: 1024, touch: true },
   { name: 'laptop', width: 1280, height: 800, touch: false },
+  // 주소창이 보이는 가장 작은 휴대폰. 여기서 전구끼리 겹친 적이 있어 그 갈래만 본다.
+  { name: 'phone-tiny', width: 320, height: 568, touch: true, parts: ['idea'] },
+  { name: 'phone-se', width: 375, height: 553, touch: true, parts: ['idea'] },
   // 낮은 창에서 넘칠 수 있는 것은 줄이 많은 코드뿐이라 그 갈래만 본다.
-  { name: 'laptop-short', width: 1024, height: 640, touch: false, parts: ['realcode', 'applecode', 'drawcode', 'newcode', 'turncode', 'find', 'quiz', 'morequiz', 'turnquiz', 'untilquiz', 'writecode', 'writeout'] },
+  { name: 'laptop-short', width: 1024, height: 640, touch: false, parts: ['realcode', 'applecode', 'drawcode', 'newcode', 'turncode', 'find', 'idea', 'quiz', 'morequiz', 'turnquiz', 'untilquiz', 'writecode', 'writeout'] },
 ];
 /** 지도에 놓인 문제들. 배우는 차례대로. */
 const LEVEL_IDS = Object.entries({ seq: 10, guess: 8, apple: 8, fix: 6, loop: 8, draw: 8, rule: 8, card: 8, turn: 8, spin: 8, until: 8, sense: 8 }).flatMap(([stage, count]) => Array.from({ length: count }, (_, i) => `${stage}-${i + 1}`));
@@ -37,7 +40,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 // 화면이나 갈래 이름을 주면 그것만 본다: npm run check:screens -- phone laptop offline
 const wanted = process.argv.slice(2);
 const views = VIEWS.filter((view, _, all) => !all.some(({ name }) => wanted.includes(name)) || wanted.includes(view.name));
-const PARTS = { lessons: '그림 설명', realcode: '진짜 코드', applecode: '사과 모으기·고치기 코드', drawcode: '그리기 코드', newcode: '만약에·내 카드 코드', turncode: '돌기·길 찾기 코드', find: '코딩 찾기', quiz: '코드 풀기', morequiz: '만약에·내 카드 코드 풀기', turnquiz: '돌기·빙글빙글 코드 풀기', untilquiz: '끝까지·길 찾기 코드 풀기', writecode: '코드 만들기', writeout: '코드 만들기의 밖으로', paint: '색칠 놀이', speed: '빠르기', rules: '만약에·깜짝·모자', advanced: '반복·만들기', cards: '내 카드·놀이·어른 화면', reading: '맞혀 보기·사과·도장', basic: '기본', together: '그리기·둘이서·상장', daily: '한 칸씩·오늘의 놀이·옮기기', graduate: '졸업', rest: '쉬는 시간·소식', kids: '함께 쓰는 아이', offline: '오프라인', oldDevice: '옛 기기' };
+const PARTS = { lessons: '그림 설명', realcode: '진짜 코드', applecode: '사과 모으기·고치기 코드', drawcode: '그리기 코드', newcode: '만약에·내 카드 코드', turncode: '돌기·길 찾기 코드', find: '코딩 찾기', idea: '컴퓨터 말', quiz: '코드 풀기', morequiz: '만약에·내 카드 코드 풀기', turnquiz: '돌기·빙글빙글 코드 풀기', untilquiz: '끝까지·길 찾기 코드 풀기', writecode: '코드 만들기', writeout: '코드 만들기의 밖으로', paint: '색칠 놀이', speed: '빠르기', rules: '만약에·깜짝·모자', advanced: '반복·만들기', cards: '내 카드·놀이·어른 화면', reading: '맞혀 보기·사과·도장', basic: '기본', together: '그리기·둘이서·상장', daily: '한 칸씩·오늘의 놀이·옮기기', graduate: '졸업', rest: '쉬는 시간·소식', kids: '함께 쓰는 아이', offline: '오프라인', oldDevice: '옛 기기' };
 // 오래 걸리는 갈래부터 늘어놓아야 마지막에 하나만 남아 기다리는 일이 없다. 오프라인은 화면 크기와 상관없어 한 번만 한다.
 const jobs = Object.keys(PARTS).filter((part, _, all) => !all.some(name => wanted.includes(name)) || wanted.includes(part)).flatMap(part => views.filter(view => (part !== 'offline' || view === views[0]) && (!view.parts || view.parts.includes(part))).map(view => ({ view, part })));
 
@@ -185,7 +188,7 @@ async function check({ name, width, height, touch }, part) {
   });
 
   /** 화면마다 여러 갈래를 따로 열어 동시에 돌린다. 저장소가 달라서 서로 영향을 주지 않는다. */
-  await { lessons, realcode, applecode, drawcode, newcode, turncode, find, quiz, morequiz, turnquiz, untilquiz, writecode, writeout, paint, speed, basic, advanced, rules, reading, cards, together, daily, graduate, rest, kids, offline, oldDevice }[part]().catch(async error => { error.stack += `\n실패한 때: ${await scene()}`; throw error; });
+  await { lessons, realcode, applecode, drawcode, newcode, turncode, find, idea, quiz, morequiz, turnquiz, untilquiz, writecode, writeout, paint, speed, basic, advanced, rules, reading, cards, together, daily, graduate, rest, kids, offline, oldDevice }[part]().catch(async error => { error.stack += `\n실패한 때: ${await scene()}`; throw error; });
   assert.deepEqual(errors, []);
   assert.deepEqual([...hard], [], '누르기 어려운 단추');
   await context.close();
@@ -559,6 +562,34 @@ async function check({ name, width, height, touch }, part) {
     await page.goBack(); assert.equal(await page.evaluate(() => location.hash), '#/', '뒤로 가기 한 번에 홈으로 가지 않음');
     await page.goto(`${base}#/find`); await page.reload(); for (let i = 1; i < things.length; i++) { await page.getByRole('heading', { name: things[i - 1][0], exact: true }).waitFor(); await page.waitForTimeout(650); await press(button('다음 물건 보기')); }
     await page.waitForTimeout(650); await press(button('놀이방으로')); await page.getByRole('heading', { name: '놀이방' }).waitFor();
+  }
+
+  /** 컴퓨터 말: 전구를 켜 수를 만들고, 글자와 그림과 언어를 골라 본다. */
+  async function idea() {
+    await page.addInitScript(touch => { const key = 'kids-coding:progress-v1'; if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ input: touch ? 'touch' : 'mouse', done: ['seq-1', 'seq-2', 'seq-3', 'seq-4', 'seq-5'] })); }, touch);
+    /** 그림, 단추, 조작판이 서로 가리거나 잘리지 않는다. */
+    const clear = async label => {
+      await fits(label, true); await shot(`idea-${label}`);
+      assert.deepEqual(await page.evaluate(() => {
+        const rect = el => el.getBoundingClientRect(), desk = rect(document.querySelector('.desk')), box = rect(document.querySelector('.idea-box')), panel = document.querySelector('.story, .code');
+        const parts = [...document.querySelector('.idea-box').children].map(rect), inner = [...document.querySelectorAll('.idea-bulb, .idea-choices .chip, .idea-screen')].map(rect), art = document.querySelector('.idea-art');
+        return { apart: box.bottom <= desk.top + 1 || box.right <= desk.left + 1, inside: [...parts, ...inner].every(b => b.top >= box.top - 1 && b.bottom <= box.bottom + 1 && b.left >= box.left - 1 && b.right <= box.right + 1), apartBulbs: inner.every((a, i) => inner.slice(i + 1).every(b => a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1)), stacked: parts.every((b, i) => !i || b.top >= parts[i - 1].bottom - 1), wide: panel.scrollWidth <= panel.clientWidth, tall: panel.matches('.code') || panel.scrollHeight <= panel.clientHeight + 1, seen: panel.clientHeight >= 44, art: !art || art.offsetHeight >= 70 };
+      }), { apart: true, inside: true, apartBulbs: true, stacked: true, wide: true, tall: true, seen: true, art: true }, `${label}: 겹치거나 잘림`);
+    };
+    const next = async heading => { await button('다음').dblclick(); await page.getByRole('heading', { name: heading, exact: true }).waitFor(); await page.waitForTimeout(650); };
+    const rows = () => page.locator('.idea-rows code').allTextContents();
+    await page.goto(`${base}#/`); await press(page.getByRole('link', { name: '놀이방' })); await page.getByRole('heading', { name: '놀이방' }).waitFor(); await shot('idea-plays'); await press(page.getByRole('link', { name: '컴퓨터 말' }));
+    await page.getByRole('heading', { name: '비트', exact: true }).waitFor(); await page.waitForTimeout(650); await clear('비트');
+    await press(button('전구')); assert.equal(await button('전구').getAttribute('aria-pressed'), 'true'); await clear('비트 켬');
+    await next('바이트'); await clear('바이트'); await press(button('64 전구')); await press(button('1 전구')); assert.equal(await page.locator('.idea-sum').textContent(), '65'); assert.equal((await rows())[0], '01000001');
+    for (const place of [128, 32, 16, 8, 4, 2]) await press(button(`${place} 전구`)); assert.equal(await page.locator('.idea-sum').textContent(), '255'); await clear('바이트 모두');
+    await next('글자'); await clear('글자'); await press(button('가')); await says('세 개나 필요해'); assert.equal((await rows())[0], '11101010 10110000 10000000'); await clear('글자 가');
+    await next('그림'); await clear('그림'); await press(button('웃는 얼굴')); await says('웃는 얼굴이야'); await clear('그림 얼굴'); await press(button('나무')); await says('나무야');
+    await next('크기'); await clear('크기'); for (const [name, say] of [['글자', '1바이트야'], ['이야기', '킬로바이트쯤'], ['사진', '메가바이트쯤'], ['영화', '기가바이트쯤']]) { await press(button(name)); await says(say); await clear(`크기 ${name}`); }
+    await next('코딩 언어'); await clear('언어'); const chips = () => page.locator('.idea-choices').evaluate(el => Math.round(el.getBoundingClientRect().top)), before = await chips();
+    for (const name of ['파이썬', '자바스크립트', '자바', 'C', 'C++']) { await press(button(name)); await page.getByRole('list', { name: `${name} 코드`, exact: true }).waitFor(); assert.equal(await page.locator('.code .now').count(), 1); await clear(`언어 ${name}`); assert.equal(await chips(), before, `${name}: 고르는 단추가 움직임`); }
+    await press(button('앞 이야기 보기')); await page.getByRole('heading', { name: '크기', exact: true }).waitFor(); await page.waitForTimeout(650); await next('코딩 언어');
+    await press(button('놀이방으로')); await page.getByRole('heading', { name: '놀이방' }).waitFor(); await page.goBack(); assert.equal(await page.evaluate(() => location.hash), '#/', '뒤로 가기 한 번에 홈으로 가지 않음');
   }
 
   async function paint() {

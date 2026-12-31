@@ -12,6 +12,7 @@ import { Find } from './screens/Find';
 import { Grownup } from './screens/Grownup';
 import { Guess } from './screens/Guess';
 import { Home } from './screens/Home';
+import { Ideas } from './screens/Ideas';
 import { Lesson } from './screens/Lesson';
 import { Make } from './screens/Make';
 import { Paint } from './screens/Paint';
@@ -42,6 +43,7 @@ export default function App() {
   if (page === 'paint' && isMakeOpen(progress)) return <Paint key={progressStore.swaps()} />;
   if (page === 'plays' && isMakeOpen(progress)) return <Plays />;
   if (page === 'find' && isMakeOpen(progress)) return <Find />;
+  if (page === 'idea' && isMakeOpen(progress)) return <Ideas />;
   if (page === 'quiz' && isMakeOpen(progress)) {
     const write = WRITES.find(item => item.id === id);
     if (write && isWriteOpen(progress)) return <WritePlay key={write.id} write={write} />;
